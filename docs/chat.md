@@ -97,7 +97,10 @@ payload honest and visible.
 
 - **Generations survive disconnects.** Leave mid-reply — close the tab, lose
   signal, let iOS suspend the installed app — and the stream recovers when you
-  come back.
+  come back: a chat reply still being written shows what it has written so far
+  and carries on live. The same goes for opening the conversation in another
+  tab or on another device while a reply is underway. Image and video
+  generations show their progress timer until they land.
 - **Stop works everywhere.** The Stop button cancels chat, image and video
   generations alike.
 - **Draft autosave.** A half-typed prompt is kept per conversation and restored

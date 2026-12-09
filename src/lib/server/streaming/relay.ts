@@ -42,7 +42,8 @@ import {
 	type SlotPriority,
 	type SlotPurpose,
 } from '../endpoints/concurrency';
-import type { InFlightEntry } from './in-flight';
+import { DEFAULT_BRANCH, type InFlightEntry } from './in-flight';
+import { createLiveTurn } from './live-turn';
 import { chatCompletionStream, type ChatCompletionRequest } from '../endpoints/client';
 import { appendMessage } from '../db/queries/messages';
 import { getConversationMeta } from '../db/queries/conversations';
@@ -379,9 +380,16 @@ export async function startStreamingRelay(
 		async start(controller) {
 			const sse = sseWriter(controller);
 			const outcome = createOutcomeTracker();
+			// A fan-out branch has no follower: a page that picks a comparison up
+			// partway rebuilds its grid from the registry instead.
+			const live =
+				params.inFlight.branchKey === DEFAULT_BRANCH
+					? (params.inFlight.live = createLiveTurn())
+					: null;
 			const write: SseWriter['write'] = (event) => {
 				outcome.observe(event);
 				sse.write(event);
+				live?.push(event);
 			};
 			let slot: EndpointSlot | null = null;
 			try {
@@ -450,6 +458,7 @@ export async function startStreamingRelay(
 					}
 				}
 				sse.close();
+				live?.end();
 			}
 		},
 	});
@@ -527,6 +536,7 @@ async function runChatTurn(
 						: null,
 			});
 			if (!iterationResult) return; // failed (error already emitted) or conversation deleted mid-turn
+			params.inFlight.live?.persisted([iterationResult.assistantMessage.id]);
 			if (
 				iterationResult.assistantMessage.parts.some(
 					(p) => p.type === 'tool_call' && isReactionTool(p.toolName),
@@ -590,6 +600,7 @@ async function runChatTurn(
 				reactionTargetMessageId: params.userMessage.id,
 			});
 			for (const name of activatedToolNames) activatedTools.add(name);
+			params.inFlight.live?.persisted(toolMessages.map((m) => m.id));
 			parentMessageId =
 				toolMessages.length > 0
 					? toolMessages[toolMessages.length - 1].id

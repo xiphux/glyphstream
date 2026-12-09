@@ -24,6 +24,7 @@
 import type { LoadedEndpoint } from '../endpoints/config';
 import type { ModelKind } from '#lib/types/api.js';
 import { MAX_FANOUT_BRANCHES_PER_CONVERSATION } from '#lib/fanout.js';
+import type { LiveTurn } from './live-turn';
 
 /** Key for a plain single-generation turn — at most one at a time per
  *  conversation. */
@@ -86,6 +87,10 @@ export interface InFlightEntry {
 	 *  after registering; excluded from the per-user cap, which bounds what one
 	 *  person can queue by hand (schedules have their own limits). */
 	background: boolean;
+	/** What the turn has streamed so far, for a page that picks it up partway
+	 *  (`GET /api/conversations/:id/stream`). Only a chat turn on the default
+	 *  branch keeps one: the relay sets it. */
+	live?: LiveTurn;
 }
 
 const inFlight = new Map<string, Map<string, InFlightEntry>>();

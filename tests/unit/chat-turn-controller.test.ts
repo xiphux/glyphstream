@@ -727,6 +727,8 @@ describe('ChatTurnController — stop / recovery / teardown', () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (url: string) => {
+				// The turn's follower (nothing to follow here); the poll is what's pinned.
+				if (url.endsWith('/stream')) return new Response(null, { status: 204 });
 				urls.push(url);
 				return { ok: true, json: async () => ({ inFlightSince }) } as unknown as Response;
 			}),
@@ -756,13 +758,129 @@ describe('ChatTurnController — stop / recovery / teardown', () => {
 		}
 	});
 
+	describe('following a recovered turn', () => {
+		/** Routes `/stream` to `follow` and answers the poll with a turn still running. */
+		function stubFetch(follow: (url: string) => Promise<Response>) {
+			const streamUrls: string[] = [];
+			vi.stubGlobal('fetch', (url: string) => {
+				if (!url.includes('/stream')) {
+					return Promise.resolve({
+						ok: true,
+						json: async () => ({ inFlightSince: 5000, inFlightGeneratingSince: 6000 }),
+					} as unknown as Response);
+				}
+				streamUrls.push(url);
+				return follow(url);
+			});
+			return streamUrls;
+		}
+
+		it('draws what the turn has written after the last row the page holds', async () => {
+			const urls = stubFetch(async () =>
+				sseResponse([
+					{ type: 'queued', ahead: 1, paused: false },
+					{ type: 'start', userMessage: userMsg('u1'), assistantMessageId: '' },
+					{ type: 'text', chunk: 'Hey! ' },
+					{ type: 'text', chunk: 'So' },
+				]),
+			);
+			const { deps, state } = makeDeps();
+			state.serverInFlightSince = 1000;
+			state.messages = [userMsg('u1'), toolCallAssistantMsg('a1')];
+			const turn = new ChatTurnController(deps);
+			const stop = turn.startRecoveryPoll();
+			try {
+				await vi.waitFor(() => expect(refreshAll).toHaveBeenCalled());
+				expect(urls).toEqual(['/api/conversations/c1/stream?after=a1']);
+				expect(turn.inFlightSegments).toMatchObject([{ kind: 'text', text: 'Hey! So' }]);
+				// Still the server's turn, not this page's: Stop and the composer
+				// lock keep reading it as recovered.
+				expect(turn.inFlightOpen).toBe(false);
+				expect(turn.recoveredInFlight).toBe(true);
+				// `start` said the gate had opened; the replayed `queued` is stale.
+				expect(turn.inFlightQueued).toBeNull();
+				expect(state.serverGeneratingSince).not.toBeNull();
+			} finally {
+				stop();
+				vi.unstubAllGlobals();
+			}
+			// The bubble closes with the turn, and takes its text with it.
+			expect(turn.inFlightSegments).toEqual([]);
+		});
+
+		it('stops showing the last text as typing once the turn is done', async () => {
+			stubFetch(async () =>
+				sseResponse([
+					{ type: 'text', chunk: 'All done' },
+					{ type: 'done', assistantMessage: assistantMsg('a2') },
+				]),
+			);
+			const { deps, state } = makeDeps();
+			state.serverInFlightSince = 1000;
+			state.messages = [userMsg('u1')];
+			const turn = new ChatTurnController(deps);
+			const stop = turn.startRecoveryPoll();
+			try {
+				await vi.waitFor(() => expect(turn.inFlightDone).toBe(true));
+				expect(refreshAll).toHaveBeenCalledTimes(1);
+			} finally {
+				stop();
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it('leaves the bubble alone when there is nothing to follow', async () => {
+			const urls = stubFetch(async () => new Response(null, { status: 204 }));
+			const { deps, state } = makeDeps();
+			state.serverInFlightSince = 1000;
+			state.messages = [userMsg('u1')];
+			const turn = new ChatTurnController(deps);
+			const stop = turn.startRecoveryPoll();
+			try {
+				await vi.waitFor(() => expect(urls).toHaveLength(1));
+				expect(turn.inFlightSegments).toEqual([]);
+				expect(refreshAll).not.toHaveBeenCalled();
+			} finally {
+				stop();
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it('picks the turn up again after a dropped connection', async () => {
+			vi.useFakeTimers();
+			let calls = 0;
+			const urls = stubFetch(async () => {
+				calls++;
+				if (calls === 1) throw new TypeError('Load failed');
+				return new Response(null, { status: 204 });
+			});
+			const { deps, state } = makeDeps();
+			state.serverInFlightSince = 1000;
+			state.messages = [userMsg('u1')];
+			const turn = new ChatTurnController(deps);
+			const stop = turn.startRecoveryPoll();
+			try {
+				await vi.advanceTimersByTimeAsync(0);
+				expect(urls).toHaveLength(1);
+				await vi.advanceTimersByTimeAsync(2000);
+				expect(urls).toHaveLength(2);
+			} finally {
+				stop();
+				vi.unstubAllGlobals();
+				vi.useRealTimers();
+			}
+		});
+	});
+
 	it('recovery poll skips its ticks while the page is hidden', async () => {
 		vi.useFakeTimers();
 		const fetchMock = vi.fn(
 			async () =>
 				({ ok: true, json: async () => ({ inFlightSince: 5000 }) }) as unknown as Response,
 		);
-		vi.stubGlobal('fetch', fetchMock);
+		vi.stubGlobal('fetch', (url: string) =>
+			url.endsWith('/stream') ? Promise.resolve(new Response(null, { status: 204 })) : fetchMock(),
+		);
 		vi.stubGlobal('document', { visibilityState: 'hidden' });
 		const turn = new ChatTurnController(makeDeps().deps);
 		const stop = turn.startRecoveryPoll();

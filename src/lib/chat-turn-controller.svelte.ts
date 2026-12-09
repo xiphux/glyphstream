@@ -37,7 +37,7 @@ import {
 	type InFlightSegment,
 } from './chat-render';
 import { buildSendRequestBody, type SendOptions } from './chat-send-body';
-import { consumeChatStream } from './consume-chat-stream';
+import { consumeChatStream, type ConsumeChatStreamCallbacks } from './consume-chat-stream';
 import { randomUUID } from './uuid';
 import { errorMessageFromResponse } from './fetch-error';
 import { clearTitlePending, markTitlePending } from './title-pending.svelte';
@@ -88,6 +88,21 @@ function turnLooksSettled(messages: ChatMessage[]): boolean {
 	// fetching its tool row, so a trailing assistant whose only call is a reaction
 	// is a finished turn, not a pending one.
 	return !last.parts?.some((p) => p.type === 'tool_call' && !isReactionTool(p.toolName));
+}
+
+/** Resolves a moment from now, once the page is visible; at once on abort. */
+async function whenVisibleAgain(signal: AbortSignal): Promise<void> {
+	do {
+		await new Promise<void>((resolve) => {
+			const done = () => {
+				clearTimeout(timer);
+				signal.removeEventListener('abort', done);
+				resolve();
+			};
+			const timer = setTimeout(done, 2000);
+			signal.addEventListener('abort', done);
+		});
+	} while (!signal.aborted && globalThis.document?.visibilityState === 'hidden');
 }
 
 /** Everything the controller needs from the host page. Getters for reactive
@@ -326,33 +341,11 @@ export class ChatTurnController {
 	}
 
 	/**
-	 * Drive the SSE consumer (extracted to consume-chat-stream so its event-loop
-	 * semantics are unit-tested) with the chat-page UI bindings. Used by the send
-	 * / edit / retry path (`send`) AND the approval-resume path
-	 * (`#runApprovalStream`) — both want identical handling, including
-	 * `tool_pending_approval` flipping the in-flight tool segment to render the
-	 * inline Allow/Always/Reject buttons live.
-	 *
-	 * Returns whether the stream included tool calls so the caller can decide
-	 * between keeping the in-flight bubble visible until invalidate lands the
-	 * canonical intermediate rows, or clearing it immediately.
+	 * The stream handlers that build the in-flight bubble, shared by the turn
+	 * this page is sending and one it follows (`#follow`).
 	 */
-	#runChatStream(
-		body: ReadableStream<Uint8Array>,
-		ctx: {
-			turnConvId: string;
-			optimisticId: string | null;
-			/** Fired when `start` arrives: the server has accepted the turn. */
-			onStart?: () => void;
-			/** Fired when `done` arrives so the caller can flip its busy flag
-			 *  mid-stream (background title delivery keeps the SSE open past done). */
-			onDone?: () => void;
-		},
-	): Promise<{ sawToolCalls: boolean }> {
-		return consumeChatStream(body, {
-			// Abandoned mid-stream by a conversation switch — stop touching shared
-			// render state; it belongs to a different conversation now.
-			shouldContinue: () => this.#deps.convId() === ctx.turnConvId,
+	#contentHandlers(): ConsumeChatStreamCallbacks {
+		return {
 			onQueued: (ahead, paused) => {
 				this.inFlightQueued = { ahead, paused };
 				// Past the (pre-slot) enhancement phase — drop its transient status.
@@ -360,31 +353,6 @@ export class ChatTurnController {
 			},
 			onMcpUnavailable: (servers) => {
 				this.inFlightMcpUnavailable = servers;
-			},
-			onStart: async (userMessage) => {
-				ctx.onStart?.();
-				this.inFlightQueued = null;
-				this.inFlightStatus = null;
-				// The gate granted this turn a slot — both relays emit `start` only
-				// after `acquireEndpointSlot` resolves.
-				this.inFlightStartedAt = Date.now();
-				// Send / edit: replace the optimistic placeholder with the canonical
-				// persisted user message. Retry + resume: no optimistic id (their
-				// start event carries the prior user message we already render), so
-				// this branch is a no-op. The user row is persisted before `start`,
-				// which waits on the endpoint gate, so a page reload while queued may
-				// already have swapped the placeholder for it: appending it again
-				// would duplicate a keyed row and wedge the message list.
-				if (ctx.optimisticId) {
-					const cur = this.#deps.getMessages();
-					if (cur.some((m) => m.id === ctx.optimisticId)) {
-						this.#deps.setMessages(cur.map((m) => (m.id === ctx.optimisticId ? userMessage : m)));
-					} else if (!cur.some((m) => m.id === userMessage.id)) {
-						this.#deps.setMessages([...cur, userMessage]);
-					}
-					await tick();
-					this.#deps.scrollToBottom();
-				}
 			},
 			// NOTE: none of the per-chunk hooks scroll. The chat page has an $effect
 			// on `inFlightSegments` that scrolls after `tick()`, which is both the
@@ -463,6 +431,63 @@ export class ChatTurnController {
 			onTitle: (newTitle) => {
 				// The sidebar picks the title up from the post-stream refresh.
 				this.#deps.setTitle(newTitle);
+			},
+		};
+	}
+
+	/**
+	 * Drive the SSE consumer (extracted to consume-chat-stream so its event-loop
+	 * semantics are unit-tested) with the chat-page UI bindings. Used by the send
+	 * / edit / retry path (`send`) AND the approval-resume path
+	 * (`#runApprovalStream`) — both want identical handling, including
+	 * `tool_pending_approval` flipping the in-flight tool segment to render the
+	 * inline Allow/Always/Reject buttons live.
+	 *
+	 * Returns whether the stream included tool calls so the caller can decide
+	 * between keeping the in-flight bubble visible until invalidate lands the
+	 * canonical intermediate rows, or clearing it immediately.
+	 */
+	#runChatStream(
+		body: ReadableStream<Uint8Array>,
+		ctx: {
+			turnConvId: string;
+			optimisticId: string | null;
+			/** Fired when `start` arrives: the server has accepted the turn. */
+			onStart?: () => void;
+			/** Fired when `done` arrives so the caller can flip its busy flag
+			 *  mid-stream (background title delivery keeps the SSE open past done). */
+			onDone?: () => void;
+		},
+	): Promise<{ sawToolCalls: boolean }> {
+		return consumeChatStream(body, {
+			// Abandoned mid-stream by a conversation switch — stop touching shared
+			// render state; it belongs to a different conversation now.
+			shouldContinue: () => this.#deps.convId() === ctx.turnConvId,
+			...this.#contentHandlers(),
+			onStart: async (userMessage) => {
+				ctx.onStart?.();
+				this.inFlightQueued = null;
+				this.inFlightStatus = null;
+				// The gate granted this turn a slot — both relays emit `start` only
+				// after `acquireEndpointSlot` resolves.
+				this.inFlightStartedAt = Date.now();
+				// Send / edit: replace the optimistic placeholder with the canonical
+				// persisted user message. Retry + resume: no optimistic id (their
+				// start event carries the prior user message we already render), so
+				// this branch is a no-op. The user row is persisted before `start`,
+				// which waits on the endpoint gate, so a page reload while queued may
+				// already have swapped the placeholder for it: appending it again
+				// would duplicate a keyed row and wedge the message list.
+				if (ctx.optimisticId) {
+					const cur = this.#deps.getMessages();
+					if (cur.some((m) => m.id === ctx.optimisticId)) {
+						this.#deps.setMessages(cur.map((m) => (m.id === ctx.optimisticId ? userMessage : m)));
+					} else if (!cur.some((m) => m.id === userMessage.id)) {
+						this.#deps.setMessages([...cur, userMessage]);
+					}
+					await tick();
+					this.#deps.scrollToBottom();
+				}
 			},
 			onDone: ({ assistantMessage, sawToolCalls }) => {
 				// Single-iteration turn: optimistically append the final assistant
@@ -856,6 +881,8 @@ export class ChatTurnController {
 	startRecoveryPoll(): () => void {
 		const id = this.#deps.convId();
 		let stopped = false;
+		const following = new AbortController();
+		void this.#follow(id, following.signal);
 		const interval = setInterval(async () => {
 			// Skipped while hidden — nothing is drawn; the next tick catches up.
 			if (globalThis.document?.visibilityState === 'hidden') return;
@@ -903,7 +930,74 @@ export class ChatTurnController {
 		return () => {
 			stopped = true;
 			clearInterval(interval);
+			following.abort();
+			// The bubble closes with the turn. Left behind, a followed reply's
+			// segments would draw into the next turn's bubble, and one halted for
+			// approval would keep the composer locked on a pending call that is
+			// now a saved row.
+			if (!this.inFlightOpen) this.#resetInFlightSegments();
 		};
+	}
+
+	/**
+	 * Draw a recovered turn as it is written, rather than as "Thinking…" and a
+	 * timer: replay what it has streamed since the last row this page holds, then
+	 * follow it (`GET /api/conversations/:id/stream`). Fills the same in-flight
+	 * segments a sent turn does, without opening the bubble as this page's own
+	 * turn — it stays a recovered one, so Stop, the composer lock and the
+	 * recovery poll's finish all work as before, and nothing here is needed for
+	 * the turn to land.
+	 *
+	 * A dropped connection (the PWA suspended again) is retried once the page is
+	 * visible, replaying from scratch. A turn with nothing to follow (204) leaves
+	 * the bubble as it was.
+	 */
+	async #follow(id: string, signal: AbortSignal): Promise<void> {
+		const current = () => !signal.aborted && this.#deps.convId() === id;
+		while (current()) {
+			const after = this.#deps.getMessages().at(-1)?.id;
+			try {
+				const res = await fetch(
+					`/api/conversations/${id}/stream${after ? `?after=${encodeURIComponent(after)}` : ''}`,
+					{ signal },
+				);
+				if (res.status === 204 || !res.ok || !res.body || !current()) return;
+				this.#resetInFlightSegments();
+				let ended = false;
+				await consumeChatStream(res.body, {
+					shouldContinue: current,
+					...this.#contentHandlers(),
+					onStart: () => {
+						this.inFlightQueued = null;
+						this.inFlightStatus = null;
+						// The poll will bring the server's stamp; until then the bubble
+						// would read "Queued", with no timer, over a turn that's running.
+						if (this.#deps.serverGeneratingSince() === null) {
+							this.#deps.setServerGeneratingSince(Date.now());
+						}
+					},
+					onDone: () => {
+						ended = true;
+						this.inFlightDone = true;
+						this.inFlightProgress = null;
+						this.inFlightStatus = null;
+						void refreshAll();
+					},
+					onError: (message) => {
+						ended = true;
+						this.#deps.setError(message);
+						void refreshAll();
+					},
+				});
+				// Closed with no `done`: the turn ended without a reply (stopped while
+				// queued, its conversation deleted). The reload says what's left.
+				if (!ended && current()) void refreshAll();
+				return;
+			} catch (e) {
+				if (isAbortError(e) || !current()) return;
+			}
+			await whenVisibleAgain(signal);
+		}
 	}
 
 	/**

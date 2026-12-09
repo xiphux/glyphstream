@@ -9,6 +9,10 @@ arrived.
 
 ## Unreleased
 
+### Changed
+
+- Coming back to a chat reply that is still being written (after switching conversations, reloading, or the app being suspended) shows what it has written so far and keeps streaming, instead of a "Thinking…" placeholder until it finishes. This also works from another tab or device.
+
 ### Fixed
 
 - A reply that used a tool, or reacted with an emoji before answering, lost its branch arrows and delete button once it had been retried, so you couldn't get back to the other replies or delete it.

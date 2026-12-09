@@ -96,7 +96,7 @@ export const DELTA_COALESCE_MS = 50;
 /** `next` folded into `pending` when both are deltas of the same stream, else
  *  null. Text and reasoning are separate streams, as is each tool call's
  *  arguments: merging across them would reorder what the client renders. */
-function mergeDelta(pending: StreamEvent, next: StreamEvent): StreamEvent | null {
+export function mergeDelta(pending: StreamEvent, next: StreamEvent): StreamEvent | null {
 	if (
 		(next.type === 'text' || next.type === 'reasoning' || next.type === 'compaction_text') &&
 		pending.type === next.type

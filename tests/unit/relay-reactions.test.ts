@@ -202,6 +202,7 @@ async function runTurn(
 ) {
 	const body = opts.requestBody ?? initialBody;
 	let rebuildCalls = 0;
+	const inFlight = inFlightEntryStub(endpoint);
 	const stream = await startStreamingRelay({
 		...(opts.disabledFeatures ? { disabledFeatures: opts.disabledFeatures } : {}),
 		conversationId: conv.id,
@@ -213,7 +214,7 @@ async function runTurn(
 		requestBody: body,
 		userMessage: user,
 		storedModelId: 'bridge::test',
-		inFlight: inFlightEntryStub(endpoint),
+		inFlight,
 		onComplete: () => {},
 		rebuildRequestBody: async () => {
 			rebuildCalls++;
@@ -221,7 +222,7 @@ async function runTurn(
 		},
 	});
 	const events = await drainEvents(stream);
-	return { events, rebuildCalls };
+	return { events, rebuildCalls, inFlight };
 }
 
 describe('reaction alongside a reply', () => {
@@ -662,5 +663,56 @@ describe('a reaction the model typed instead of calling the tool', () => {
 		expect(branch.map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'assistant']);
 		expect(textOf(branch[3])).toBe('❤️\n\nOh, Chris. Come here.');
 		expect(branch[3].parts.some((p) => p.type === 'tool_call')).toBe(false);
+	});
+});
+
+describe("the turn's live record, for a page that picks it up partway", () => {
+	// The shape a character chat's reply often takes: a bare reaction, then the
+	// words. Its first two rows are saved while the reply is still being written.
+	async function reactThenReply() {
+		const { conv, user, userId } = seedConversationWithUserMessage();
+		mocks.upstreamResponses.push(() =>
+			sseResponse([
+				toolCallStartChunk({
+					index: 0,
+					id: 'call_r',
+					name: 'react_to_message',
+					args: '{"emoji":"🎉"}',
+				}),
+				finishChunk('tool_calls'),
+			]),
+		);
+		mocks.upstreamResponses.push(() =>
+			sseResponse([textChunk('Congrat'), textChunk('ulations!'), finishChunk('stop')]),
+		);
+		const { inFlight } = await runTurn(conv, user, userId);
+		const [, reacted, tool] = walkActiveBranch(conv.id);
+		return { live: inFlight.live!, user, reacted, tool };
+	}
+	const noop = { onEvent: () => {}, onEnd: () => {} };
+
+	it('gives a page holding only the user message the whole turn', async () => {
+		const { live, user } = await reactThenReply();
+		expect(live.follow(user.id, noop).backlog.map(eventType)).toEqual([
+			'start',
+			'reaction',
+			'text',
+			'done',
+		]);
+	});
+
+	it('gives a page holding the saved rows only what came after them', async () => {
+		const { live, reacted, tool } = await reactThenReply();
+		// The reaction's result is written after its call is saved, so a page
+		// holding only the call still gets it; one holding the tool row doesn't.
+		expect(live.follow(reacted.id, noop).backlog.map(eventType)).toEqual([
+			'reaction',
+			'text',
+			'done',
+		]);
+		const fromTool = live.follow(tool.id, noop);
+		expect(fromTool.backlog.map(eventType)).toEqual(['text', 'done']);
+		expect(fromTool.backlog[0]).toMatchObject({ chunk: 'Congratulations!' });
+		expect(fromTool.ended).toBe(true);
 	});
 });
