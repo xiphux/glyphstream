@@ -790,9 +790,10 @@ describe('ChatTurnController — stop / recovery / teardown', () => {
 			const turn = new ChatTurnController(deps);
 			const stop = turn.startRecoveryPoll();
 			try {
-				await vi.waitFor(() => expect(refreshAll).toHaveBeenCalled());
-				expect(urls).toEqual(['/api/conversations/c1/stream?after=a1']);
-				expect(turn.inFlightSegments).toMatchObject([{ kind: 'text', text: 'Hey! So' }]);
+				await vi.waitFor(() =>
+					expect(turn.inFlightSegments).toMatchObject([{ kind: 'text', text: 'Hey! So' }]),
+				);
+				expect(urls[0]).toBe('/api/conversations/c1/stream?after=a1');
 				// Still the server's turn, not this page's: Stop and the composer
 				// lock keep reading it as recovered.
 				expect(turn.inFlightOpen).toBe(false);
@@ -851,6 +852,39 @@ describe('ChatTurnController — stop / recovery / teardown', () => {
 				await vi.advanceTimersByTimeAsync(2000);
 				expect(urls).toHaveLength(2);
 				expect(turn.inFlightSegments).toMatchObject([{ kind: 'text', text: 'Now then' }]);
+			} finally {
+				stop();
+				vi.unstubAllGlobals();
+				vi.useRealTimers();
+			}
+		});
+
+		it('follows again when the stream closes before the turn is done', async () => {
+			// A proxy closing an idle stream mid tool step: not the end of the turn.
+			vi.useFakeTimers();
+			let calls = 0;
+			const urls = stubFetch(async () =>
+				++calls === 1
+					? sseResponse([{ type: 'text', chunk: 'Let me check' }])
+					: sseResponse([
+							{ type: 'text', chunk: 'Let me check. Found it.' },
+							{ type: 'done', assistantMessage: assistantMsg('a2') },
+						]),
+			);
+			const { deps, state } = makeDeps();
+			state.serverInFlightSince = 1000;
+			state.messages = [userMsg('u1')];
+			const turn = new ChatTurnController(deps);
+			const stop = turn.startRecoveryPoll();
+			try {
+				await vi.advanceTimersByTimeAsync(0);
+				expect(refreshAll).not.toHaveBeenCalled();
+				await vi.advanceTimersByTimeAsync(2000);
+				expect(urls).toHaveLength(2);
+				expect(turn.inFlightSegments).toMatchObject([
+					{ kind: 'text', text: 'Let me check. Found it.' },
+				]);
+				expect(refreshAll).toHaveBeenCalledTimes(1);
 			} finally {
 				stop();
 				vi.unstubAllGlobals();

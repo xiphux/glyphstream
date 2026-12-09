@@ -999,10 +999,11 @@ export class ChatTurnController {
 						void refreshAll();
 					},
 				});
-				// Closed with no `done`: the turn ended without a reply (stopped while
-				// queued, its conversation deleted). The reload says what's left.
-				if (!ended && current()) void refreshAll();
-				return;
+				if (ended) return;
+				// Closed with no `done`. A proxy timing out an idle stream (a long tool
+				// step) looks the same as a turn that ended without a reply (stopped
+				// while queued, its conversation deleted); following again tells them
+				// apart, and the poll sees an ended turn out.
 			} catch (e) {
 				if (isAbortError(e) || !current()) return;
 			}
