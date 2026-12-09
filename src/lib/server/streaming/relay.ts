@@ -258,6 +258,7 @@ export interface RelayParams {
 	 * result), so the activation block renders in-flight, in the right place
 	 * (before the model's response) — instead of popping in above the response
 	 * on the turn's post-stream invalidate. Empty/undefined for normal turns.
+	 * Given with them, `initialParentMessageId` is the last of their rows.
 	 */
 	preActivatedToolEvents?: ReadonlyArray<{
 		toolCallId: string;
@@ -431,6 +432,11 @@ export async function startStreamingRelay(
 						result: ev.result,
 						isError: ev.isError,
 					});
+				}
+				// Those rows were saved before the turn began, ending at the row the
+				// reply continues from: a follower holding it already draws them.
+				if (params.preActivatedToolEvents?.length && params.initialParentMessageId) {
+					live?.persisted([params.initialParentMessageId]);
 				}
 				// Pass a release hook so the slot is freed the moment generation
 				// completes — BEFORE the post-`done` title race — instead of being

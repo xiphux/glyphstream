@@ -198,7 +198,11 @@ async function runTurn(
 	conv: { id: string },
 	user: ChatMessage,
 	userId: string,
-	opts: { disabledFeatures?: string[]; requestBody?: ChatCompletionRequest } = {},
+	opts: {
+		disabledFeatures?: string[];
+		requestBody?: ChatCompletionRequest;
+		relay?: Partial<Parameters<typeof startStreamingRelay>[0]>;
+	} = {},
 ) {
 	const body = opts.requestBody ?? initialBody;
 	let rebuildCalls = 0;
@@ -220,6 +224,7 @@ async function runTurn(
 			rebuildCalls++;
 			return body;
 		},
+		...opts.relay,
 	});
 	const events = await drainEvents(stream);
 	return { events, rebuildCalls, inFlight };
@@ -714,5 +719,47 @@ describe("the turn's live record, for a page that picks it up partway", () => {
 		expect(fromTool.backlog.map(eventType)).toEqual(['text', 'done']);
 		expect(fromTool.backlog[0]).toMatchObject({ chunk: 'Congratulations!' });
 		expect(fromTool.ended).toBe(true);
+	});
+
+	it('skips the `/skill` rows saved before the turn began, for a page holding them', async () => {
+		const { conv, user, userId } = seedConversationWithUserMessage();
+		// The activation's rows, as `synthesizeSkillActivations` leaves them.
+		const call = appendMessage({
+			conversationId: conv.id,
+			parentMessageId: user.id,
+			role: 'assistant',
+			parts: [{ type: 'tool_call', toolCallId: 'k1', toolName: 'activate_skill', arguments: '{}' }],
+			finishReason: 'tool_calls',
+		});
+		const result = appendMessage({
+			conversationId: conv.id,
+			parentMessageId: call.id,
+			role: 'tool',
+			parts: [{ type: 'tool_result', toolCallId: 'k1', result: 'skill body', isError: false }],
+		});
+		mocks.upstreamResponses.push(() => sseResponse([textChunk('Using it.'), finishChunk('stop')]));
+		const { inFlight } = await runTurn(conv, user, userId, {
+			relay: {
+				initialParentMessageId: result.id,
+				preActivatedToolEvents: [
+					{
+						toolCallId: 'k1',
+						toolName: 'activate_skill',
+						arguments: '{}',
+						result: 'skill body',
+						isError: false,
+					},
+				],
+			},
+		});
+		expect(inFlight.live!.follow(result.id, noop).backlog.map(eventType)).toEqual([
+			'start',
+			'text',
+			'done',
+		]);
+		// A page that loaded before the rows were written still gets them.
+		expect(inFlight.live!.follow(user.id, noop).backlog.map(eventType)).toContain(
+			'tool_call_result',
+		);
 	});
 });
