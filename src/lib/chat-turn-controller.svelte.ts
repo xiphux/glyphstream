@@ -868,7 +868,9 @@ export class ChatTurnController {
 	 * connection), poll so the "Generating…" bubble resolves the moment the
 	 * generation finishes — even if the user just stays in the app.
 	 * refreshAll() is too heavy to poll (it re-fetches every endpoint's model
-	 * list). Returns a cleanup fn for the caller's $effect.
+	 * list). Also starts `#follow`, which draws the turn as it's written. Returns
+	 * a cleanup fn for the caller's $effect, which stops both and clears the
+	 * followed segments.
 	 *
 	 * Rides the `?fanout=1` variant, which returns `inFlightSince` without
 	 * walking the active branch. The default GET would serialize every message on

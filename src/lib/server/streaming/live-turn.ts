@@ -6,8 +6,9 @@
  * a timer over a reply that had already written half its text.
  *
  * Every event the relay writes is kept, consecutive deltas merged as the SSE
- * writer merges them, so memory grows with the reply itself rather than with
- * its token count. It lives on the turn's in-flight entry and goes with it.
+ * writer merges them, so memory grows with what the turn produces (its text,
+ * and each tool result whole) rather than with its token count. It lives on the
+ * turn's in-flight entry and goes with it.
  *
  * A tool turn saves each step's rows as it finishes, and a page loaded after
  * that already draws them. So the relay marks each save (`persisted`), and a
