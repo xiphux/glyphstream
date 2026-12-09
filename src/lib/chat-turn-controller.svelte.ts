@@ -951,8 +951,8 @@ export class ChatTurnController {
 	 * the turn to land.
 	 *
 	 * A dropped connection (the PWA suspended again) is retried once the page is
-	 * visible, replaying from scratch. A turn with nothing to follow (204) leaves
-	 * the bubble as it was.
+	 * visible, replaying from scratch, and so is a turn with nothing to follow
+	 * yet (204). Until something arrives the bubble stays as it was.
 	 */
 	async #follow(id: string, signal: AbortSignal): Promise<void> {
 		const current = () => !signal.aborted && this.#deps.convId() === id;
@@ -963,7 +963,15 @@ export class ChatTurnController {
 					`/api/conversations/${id}/stream${after ? `?after=${encodeURIComponent(after)}` : ''}`,
 					{ signal },
 				);
-				if (res.status === 204 || !res.ok || !res.body || !current()) return;
+				if (!current()) return;
+				// Nothing to follow yet: the turn is registered before its relay starts,
+				// and setting up its tools can take a while. Or it's a turn that keeps no
+				// record (a media generation), which the poll sees out all the same.
+				if (res.status === 204) {
+					await whenVisibleAgain(signal);
+					continue;
+				}
+				if (!res.ok || !res.body) return;
 				this.#resetInFlightSegments();
 				let ended = false;
 				await consumeChatStream(res.body, {

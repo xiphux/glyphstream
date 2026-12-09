@@ -829,20 +829,32 @@ describe('ChatTurnController — stop / recovery / teardown', () => {
 			}
 		});
 
-		it('leaves the bubble alone when there is nothing to follow', async () => {
-			const urls = stubFetch(async () => new Response(null, { status: 204 }));
+		it('tries again while the turn has nothing to follow yet', async () => {
+			// Registered before its relay starts: a page that loads in between gets a
+			// 204, and must not settle for the placeholder for the rest of the turn.
+			vi.useFakeTimers();
+			let calls = 0;
+			const urls = stubFetch(async () =>
+				++calls === 1
+					? new Response(null, { status: 204 })
+					: sseResponse([{ type: 'text', chunk: 'Now then' }]),
+			);
 			const { deps, state } = makeDeps();
 			state.serverInFlightSince = 1000;
 			state.messages = [userMsg('u1')];
 			const turn = new ChatTurnController(deps);
 			const stop = turn.startRecoveryPoll();
 			try {
-				await vi.waitFor(() => expect(urls).toHaveLength(1));
+				await vi.advanceTimersByTimeAsync(0);
+				expect(urls).toHaveLength(1);
 				expect(turn.inFlightSegments).toEqual([]);
-				expect(refreshAll).not.toHaveBeenCalled();
+				await vi.advanceTimersByTimeAsync(2000);
+				expect(urls).toHaveLength(2);
+				expect(turn.inFlightSegments).toMatchObject([{ kind: 'text', text: 'Now then' }]);
 			} finally {
 				stop();
 				vi.unstubAllGlobals();
+				vi.useRealTimers();
 			}
 		});
 
