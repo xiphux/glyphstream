@@ -892,6 +892,27 @@ describe('ChatTurnController — stop / recovery / teardown', () => {
 			}
 		});
 
+		it('backs off while there is still nothing to follow', async () => {
+			vi.useFakeTimers();
+			const urls = stubFetch(async () => new Response(null, { status: 204 }));
+			const { deps, state } = makeDeps();
+			state.serverInFlightSince = 1000;
+			state.messages = [userMsg('u1')];
+			const turn = new ChatTurnController(deps);
+			const stop = turn.startRecoveryPoll();
+			try {
+				// Tries at 0, 2s, 6s, 14s, 30s, then every 30s.
+				await vi.advanceTimersByTimeAsync(30_000);
+				expect(urls).toHaveLength(5);
+				await vi.advanceTimersByTimeAsync(60_000);
+				expect(urls).toHaveLength(7);
+			} finally {
+				stop();
+				vi.unstubAllGlobals();
+				vi.useRealTimers();
+			}
+		});
+
 		it('picks the turn up again after a dropped connection', async () => {
 			vi.useFakeTimers();
 			let calls = 0;

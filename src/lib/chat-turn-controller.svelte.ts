@@ -90,8 +90,13 @@ function turnLooksSettled(messages: ChatMessage[]): boolean {
 	return !last.parts?.some((p) => p.type === 'tool_call' && !isReactionTool(p.toolName));
 }
 
-/** Resolves a moment from now, once the page is visible; at once on abort. */
-async function whenVisibleAgain(signal: AbortSignal): Promise<void> {
+/** How long `#follow` waits before trying again, doubling per attempt that
+ *  gets no stream, up to the max; ms. */
+const FOLLOW_RETRY_MIN_MS = 2000;
+const FOLLOW_RETRY_MAX_MS = 30_000;
+
+/** Resolves `ms` from now, once the page is visible; at once on abort. */
+async function whenVisibleAgain(signal: AbortSignal, ms: number): Promise<void> {
 	do {
 		await new Promise<void>((resolve) => {
 			const done = () => {
@@ -99,7 +104,7 @@ async function whenVisibleAgain(signal: AbortSignal): Promise<void> {
 				signal.removeEventListener('abort', done);
 				resolve();
 			};
-			const timer = setTimeout(done, 2000);
+			const timer = setTimeout(done, ms);
 			signal.addEventListener('abort', done);
 		});
 	} while (!signal.aborted && globalThis.document?.visibilityState === 'hidden');
@@ -956,7 +961,8 @@ export class ChatTurnController {
 	 */
 	async #follow(id: string, signal: AbortSignal): Promise<void> {
 		const current = () => !signal.aborted && this.#deps.convId() === id;
-		while (current()) {
+		let wait = FOLLOW_RETRY_MIN_MS;
+		for (; current(); wait = Math.min(wait * 2, FOLLOW_RETRY_MAX_MS)) {
 			const after = this.#deps.getMessages().at(-1)?.id;
 			try {
 				const res = await fetch(
@@ -968,10 +974,11 @@ export class ChatTurnController {
 				// and setting up its tools can take a while. Or it's a turn that keeps no
 				// record (a media generation), which the poll sees out all the same.
 				if (res.status === 204) {
-					await whenVisibleAgain(signal);
+					await whenVisibleAgain(signal, wait);
 					continue;
 				}
 				if (!res.ok || !res.body) return;
+				wait = FOLLOW_RETRY_MIN_MS;
 				this.#resetInFlightSegments();
 				let ended = false;
 				await consumeChatStream(res.body, {
@@ -1007,7 +1014,7 @@ export class ChatTurnController {
 			} catch (e) {
 				if (isAbortError(e) || !current()) return;
 			}
-			await whenVisibleAgain(signal);
+			await whenVisibleAgain(signal, wait);
 		}
 	}
 
