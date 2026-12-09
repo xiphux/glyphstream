@@ -7,9 +7,9 @@
  * then everything it writes until it ends, as the same SSE events the send
  * itself streams.
  *
- * 204 when there's nothing to follow: no turn running, or one that keeps no
- * record (a media generation, a fan-out). The caller falls back to waiting for
- * the turn to finish.
+ * 204 when there's nothing to follow: no turn running, one whose relay hasn't
+ * started yet, or one that keeps no record (a media generation, a fan-out).
+ * The caller tries again later.
  */
 
 import { requireFound, requireUser } from '#lib/server/auth/guard.js';
