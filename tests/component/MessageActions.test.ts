@@ -174,6 +174,24 @@ describe('MessageActions — sibling navigation', () => {
 		expect(screen.queryByRole('button', { name: 'Previous sibling' })).toBeNull();
 	});
 
+	it("navigates the branch head's siblings, not the tail's own", async () => {
+		const user = userEvent.setup();
+		const cbs = cb();
+		render(MessageActions, {
+			props: {
+				...baseProps,
+				...cbs,
+				message: makeMessage('assistant', { id: 'tail', siblingCount: 1 }),
+				branchHead: sibProps({}),
+			},
+		});
+		expect(screen.getByText('2 / 3')).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Delete this branch' }));
+		expect(cbs.onDeleteBranch).toHaveBeenCalled();
+		await user.click(screen.getByRole('button', { name: 'Next sibling' }));
+		expect(cbs.onSelectSibling).toHaveBeenCalledWith('c', 1);
+	});
+
 	it('Previous selects the prior sibling id', async () => {
 		const user = userEvent.setup();
 		const cbs = cb();

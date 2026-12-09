@@ -58,6 +58,7 @@
 		messageToBlocks,
 		parseCanvasAck,
 		splitCanvasCards,
+		turnHeads,
 		type AssistantIdentity,
 		type RenderBlock,
 	} from '#lib/chat-render.js';
@@ -615,6 +616,9 @@
 		return { at, now: scene };
 	});
 	const toolResultsByCallId = $derived(rendered.toolResultsByCallId);
+	// Over `messages`, not `visibleMessages`: a turn's head can be a hidden
+	// reaction-only row.
+	const turnHeadById = $derived(turnHeads(messages));
 	const pendingApprovals = $derived(rendered.pendingApprovals);
 
 	/**
@@ -2731,8 +2735,10 @@
 								/>
 							{/if}
 							{#if (m.role === 'user' || m.role === 'assistant') && m.id !== edit.messageId && !mergeWithNext}
+								{@const branchHead = turnHeadById.get(m.id) ?? m}
 								<MessageActions
 									message={m}
+									{branchHead}
 									{generating}
 									recentlyCopied={recentlyCopiedId === m.id}
 									canCopy={hasCopyableText(m.parts)}
@@ -2742,7 +2748,7 @@
 									onReuse={() => void reusePrompt(m)}
 									onRetry={() => retryAssistant(m)}
 									onSelectSibling={(id: string, dir: 1 | -1) => selectSibling(id, dir)}
-									onDeleteBranch={() => deleteBranch(m)}
+									onDeleteBranch={() => deleteBranch(branchHead)}
 								/>
 							{/if}
 						</div>

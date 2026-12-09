@@ -799,6 +799,37 @@ export function computeMergeFlags(
 	};
 }
 
+/**
+ * The row whose siblings each assistant row's branch controls should navigate:
+ * the first row of its turn, the child of the user message that started it.
+ *
+ * A tool turn is a chain (user → assistant_0 → tool_0 → assistant_1), drawn as
+ * one fused bubble with its action row under the LAST assistant. But a retry
+ * attaches the new reply as a sibling of assistant_0 (the messages endpoint
+ * walks up to the user message), so assistant_1 has no siblings of its own and
+ * its `‹ N/M ›` and delete would never show. assistant_0 may not even be drawn:
+ * a reaction-only row is hidden.
+ *
+ * Walks `parentMessageId`, not list order, so a window that opens mid-turn
+ * can't mistake its first loaded row for the head; a row whose chain leaves the
+ * loaded window maps to itself.
+ */
+export function turnHeads(messages: ChatMessage[]): Map<string, ChatMessage> {
+	const byId = new Map(messages.map((m) => [m.id, m]));
+	const heads = new Map<string, ChatMessage>();
+	for (const m of messages) {
+		if (m.role !== 'assistant') continue;
+		let head = m;
+		for (;;) {
+			const parent = head.parentMessageId ? byId.get(head.parentMessageId) : undefined;
+			if (!parent || parent.role === 'user') break;
+			head = parent;
+		}
+		heads.set(m.id, head.parentMessageId && byId.has(head.parentMessageId) ? head : m);
+	}
+	return heads;
+}
+
 // --- emoji reactions ---------------------------------------------------------
 //
 // `react_to_message` is the one tool whose call must never render as a tool

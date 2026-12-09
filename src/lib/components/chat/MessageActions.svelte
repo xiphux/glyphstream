@@ -26,6 +26,10 @@
 
 	interface Props {
 		message: ChatMessage;
+		/** The row whose siblings `‹ N/M ›` steps through and delete removes:
+		 *  the head of a tool turn, whose action row sits under its last
+		 *  assistant (see `turnHeads`). Defaults to `message`. */
+		branchHead?: ChatMessage;
 		generating: boolean;
 		/** True while this message's copy confirmation checkmark is showing. */
 		recentlyCopied: boolean;
@@ -45,6 +49,7 @@
 
 	let {
 		message,
+		branchHead = message,
 		generating,
 		recentlyCopied,
 		canCopy,
@@ -86,10 +91,10 @@
 		(message.role === 'assistant' && (assistantOut > 0 || genSeconds != null)) ||
 			(message.role === 'user' && userSentTokens != null && userSentTokens > 0),
 	);
-	const siblingCount = $derived(message.siblingCount ?? 1);
+	const siblingCount = $derived(branchHead.siblingCount ?? 1);
 	const hasSiblings = $derived(siblingCount > 1);
-	const pos = $derived(message.siblingPosition ?? 1);
-	const ids = $derived(message.siblingIds ?? [message.id]);
+	const pos = $derived(branchHead.siblingPosition ?? 1);
+	const ids = $derived(branchHead.siblingIds ?? [branchHead.id]);
 </script>
 
 <div

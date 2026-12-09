@@ -18,6 +18,7 @@ import {
 	prettyJson,
 	splitCanvasCards,
 	pushToolCall,
+	turnHeads,
 	updateToolCallArgs,
 	updateToolCallResult,
 	type InFlightSegment,
@@ -929,6 +930,41 @@ describe('computeMergeFlags', () => {
 			mergeWithPrev: false,
 			mergeWithNext: false,
 		});
+	});
+});
+
+describe('turnHeads', () => {
+	const row = (id: string, role: ChatMessage['role'], parentMessageId: string | null) =>
+		msg(role, [], { id, parentMessageId });
+
+	it('maps every assistant row of a tool turn to the child of its user message', () => {
+		const heads = turnHeads([
+			row('u1', 'user', null),
+			row('a0', 'assistant', 'u1'),
+			row('t0', 'tool', 'a0'),
+			row('a1', 'assistant', 't0'),
+		]);
+		expect(heads.get('a0')?.id).toBe('a0');
+		expect(heads.get('a1')?.id).toBe('a0');
+		expect(heads.has('t0')).toBe(false);
+	});
+
+	it('starts each turn over at its user message', () => {
+		const heads = turnHeads([
+			row('u1', 'user', null),
+			row('a0', 'assistant', 'u1'),
+			row('u2', 'user', 'a0'),
+			row('b0', 'assistant', 'u2'),
+			row('s0', 'tool', 'b0'),
+			row('b1', 'assistant', 's0'),
+		]);
+		expect(heads.get('a0')?.id).toBe('a0');
+		expect(heads.get('b1')?.id).toBe('b0');
+	});
+
+	it('maps a row to itself when its turn opens above the loaded window', () => {
+		const heads = turnHeads([row('t0', 'tool', 'a0'), row('a1', 'assistant', 't0')]);
+		expect(heads.get('a1')?.id).toBe('a1');
 	});
 });
 
