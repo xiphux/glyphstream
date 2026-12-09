@@ -1898,9 +1898,18 @@
 	// if the user just stays in the app. refreshAll() is too heavy to poll (it
 	// re-fetches every endpoint's model list); see startRecoveryPoll for why it
 	// rides the branch-walk-free `?fanout=1` variant.
+	//
+	// Restarted only when the turn's state or the branch's last row changes.
+	// `recoveredInFlight` reads the whole message list, so depending on it
+	// directly re-ran this on every reassignment, scrolling up through older
+	// pages included — each re-run reconnecting the follower, blanking the
+	// bubble and replaying the reply from the start. A new last row does need
+	// the restart: the follower replays from the last row the page holds.
+	const recovering = $derived(turn.recoveredInFlight);
 	$effect(() => {
-		if (!turn.recoveredInFlight) return;
-		return turn.startRecoveryPoll();
+		if (!recovering) return;
+		void leafId;
+		return untrack(() => turn.startRecoveryPoll());
 	});
 
 	// Recovery poll for a RECOVERED fan-out (rebuilt from server truth after a
