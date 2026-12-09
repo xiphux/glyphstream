@@ -387,6 +387,16 @@ export async function startStreamingRelay(
 				params.inFlight.branchKey === DEFAULT_BRANCH
 					? (params.inFlight.live = createLiveTurn())
 					: null;
+			const replay = activationReplay(params.preActivatedToolEvents ?? []);
+			// The activations' rows were saved before the turn began, ending at the
+			// row the reply continues from, so a follower holding it already draws
+			// them. Recorded and cut now, before the queue wait, so no follower can
+			// be listening as they go by: one that joins while the turn waits for a
+			// slot would otherwise be sent them live, past any cut.
+			if (live && replay.length > 0) {
+				for (const event of replay) live.push(event);
+				if (params.initialParentMessageId) live.persisted([params.initialParentMessageId]);
+			}
 			const write: SseWriter['write'] = (event) => {
 				outcome.observe(event);
 				sse.write(event);
@@ -416,27 +426,10 @@ export async function startStreamingRelay(
 				// Replay any pre-stream skill activations as live tool events so the
 				// block renders in-flight before the response (the rows are already
 				// persisted + in requestBody; this is purely the live-render echo).
-				for (const ev of params.preActivatedToolEvents ?? []) {
-					write({ type: 'tool_call_start', toolCallId: ev.toolCallId, toolName: ev.toolName });
-					if (ev.arguments) {
-						write({
-							type: 'tool_call_args_delta',
-							toolCallId: ev.toolCallId,
-							argumentsDelta: ev.arguments,
-						});
-					}
-					write({ type: 'tool_call_executing', toolCallId: ev.toolCallId });
-					write({
-						type: 'tool_call_result',
-						toolCallId: ev.toolCallId,
-						result: ev.result,
-						isError: ev.isError,
-					});
-				}
-				// Those rows were saved before the turn began, ending at the row the
-				// reply continues from: a follower holding it already draws them.
-				if (params.preActivatedToolEvents?.length && params.initialParentMessageId) {
-					live?.persisted([params.initialParentMessageId]);
+				// Not through `write`: the live record has them already.
+				for (const event of replay) {
+					outcome.observe(event);
+					sse.write(event);
 				}
 				// Pass a release hook so the slot is freed the moment generation
 				// completes — BEFORE the post-`done` title race — instead of being
@@ -469,6 +462,31 @@ export async function startStreamingRelay(
 			}
 		},
 	});
+}
+
+/** The tool events that draw `/skill` activations saved before the turn. */
+function activationReplay(
+	activations: NonNullable<RelayParams['preActivatedToolEvents']>,
+): StreamEvent[] {
+	return activations.flatMap((ev): StreamEvent[] => [
+		{ type: 'tool_call_start', toolCallId: ev.toolCallId, toolName: ev.toolName },
+		...(ev.arguments
+			? [
+					{
+						type: 'tool_call_args_delta' as const,
+						toolCallId: ev.toolCallId,
+						argumentsDelta: ev.arguments,
+					},
+				]
+			: []),
+		{ type: 'tool_call_executing', toolCallId: ev.toolCallId },
+		{
+			type: 'tool_call_result',
+			toolCallId: ev.toolCallId,
+			result: ev.result,
+			isError: ev.isError,
+		},
+	]);
 }
 
 /**

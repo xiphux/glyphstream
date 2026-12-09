@@ -54,7 +54,10 @@ import { _resetForTests, register } from '#lib/server/tools/registry.js';
 import { reactToMessageTool } from '#lib/server/tools/react.js';
 import { startStreamingRelay } from '#lib/server/streaming/relay.js';
 import { modelStatsDaily, modelUserUsage } from '#lib/server/db/schema.js';
-import { resetEndpointGatesForTests } from '#lib/server/endpoints/concurrency.js';
+import {
+	acquireEndpointSlot,
+	resetEndpointGatesForTests,
+} from '#lib/server/endpoints/concurrency.js';
 import type { ChatCompletionRequest } from '#lib/server/endpoints/client.js';
 import type { LoadedEndpoint } from '#lib/server/endpoints/config.js';
 import type { ChatMessage, StreamDoneEvent, StreamReactionEvent } from '#lib/types/api.js';
@@ -721,37 +724,42 @@ describe("the turn's live record, for a page that picks it up partway", () => {
 		expect(fromTool.ended).toBe(true);
 	});
 
-	it('skips the `/skill` rows saved before the turn began, for a page holding them', async () => {
-		const { conv, user, userId } = seedConversationWithUserMessage();
-		// The activation's rows, as `synthesizeSkillActivations` leaves them.
+	/** A `/skill` activation's rows, as `synthesizeSkillActivations` leaves them
+	 *  before the relay starts, and the relay params that replay them. */
+	function seedActivation() {
+		const seeded = seedConversationWithUserMessage();
 		const call = appendMessage({
-			conversationId: conv.id,
-			parentMessageId: user.id,
+			conversationId: seeded.conv.id,
+			parentMessageId: seeded.user.id,
 			role: 'assistant',
 			parts: [{ type: 'tool_call', toolCallId: 'k1', toolName: 'activate_skill', arguments: '{}' }],
 			finishReason: 'tool_calls',
 		});
 		const result = appendMessage({
-			conversationId: conv.id,
+			conversationId: seeded.conv.id,
 			parentMessageId: call.id,
 			role: 'tool',
 			parts: [{ type: 'tool_result', toolCallId: 'k1', result: 'skill body', isError: false }],
 		});
+		const relay = {
+			initialParentMessageId: result.id,
+			preActivatedToolEvents: [
+				{
+					toolCallId: 'k1',
+					toolName: 'activate_skill',
+					arguments: '{}',
+					result: 'skill body',
+					isError: false,
+				},
+			],
+		};
+		return { ...seeded, result, relay };
+	}
+
+	it('skips the `/skill` rows saved before the turn began, for a page holding them', async () => {
+		const { conv, user, userId, result, relay } = seedActivation();
 		mocks.upstreamResponses.push(() => sseResponse([textChunk('Using it.'), finishChunk('stop')]));
-		const { inFlight } = await runTurn(conv, user, userId, {
-			relay: {
-				initialParentMessageId: result.id,
-				preActivatedToolEvents: [
-					{
-						toolCallId: 'k1',
-						toolName: 'activate_skill',
-						arguments: '{}',
-						result: 'skill body',
-						isError: false,
-					},
-				],
-			},
-		});
+		const { inFlight } = await runTurn(conv, user, userId, { relay });
 		expect(inFlight.live!.follow(result.id, noop).backlog.map(eventType)).toEqual([
 			'start',
 			'text',
@@ -761,5 +769,43 @@ describe("the turn's live record, for a page that picks it up partway", () => {
 		expect(inFlight.live!.follow(user.id, noop).backlog.map(eventType)).toContain(
 			'tool_call_result',
 		);
+	});
+
+	it('sends none of the `/skill` replay to a page that joins while the turn queues', async () => {
+		// A busy single-slot endpoint: the turn waits for the slot with the
+		// activation rows already saved and the page holding them.
+		const { conv, user, userId, result, relay } = seedActivation();
+		const busy: LoadedEndpoint = { ...endpoint, maxConcurrent: 1, resourceGroupMaxConcurrent: 1 };
+		const held = await acquireEndpointSlot(busy, {
+			work: { purpose: 'chat', modelId: 'someone-else' },
+		});
+		mocks.upstreamResponses.push(() => sseResponse([textChunk('Using it.'), finishChunk('stop')]));
+		const inFlight = inFlightEntryStub(busy);
+		const stream = await startStreamingRelay({
+			conversationId: conv.id,
+			userId,
+			conversationTitle: 'test',
+			modelKind: 'chat',
+			endpoint: busy,
+			providerQuirk: 'passthrough',
+			requestBody: initialBody,
+			userMessage: user,
+			storedModelId: 'bridge::test',
+			inFlight,
+			onComplete: () => {},
+			...relay,
+		});
+		const seen: string[] = [];
+		const follow = inFlight.live!.follow(result.id, {
+			onEvent: (e) => seen.push(e.type),
+			onEnd: () => {},
+		});
+		expect(follow.backlog.map(eventType)).toEqual(['queued']);
+
+		held.release();
+		const events = await drainEvents(stream);
+		// The page that sent the turn still gets the replay.
+		expect(events.map(eventType)).toContain('tool_call_result');
+		expect(seen).toEqual(['start', 'text', 'done']);
 	});
 });
