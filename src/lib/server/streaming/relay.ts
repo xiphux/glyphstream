@@ -448,6 +448,8 @@ export async function startStreamingRelay(
 					write({ type: 'error', message: errorMessage(err) });
 				}
 			} finally {
+				// First: nothing below may leave a follower waiting on a turn that's over.
+				live?.end();
 				slot?.release();
 				params.onComplete();
 				if (params.onOutcome) {
@@ -458,7 +460,6 @@ export async function startStreamingRelay(
 					}
 				}
 				sse.close();
-				live?.end();
 			}
 		},
 	});
