@@ -9,6 +9,8 @@ arrived.
 
 ## Unreleased
 
+## v0.54.3
+
 ### Changed
 
 - Photo descriptions are now asked to be plain and literal, and a character who sends a photo of themselves is told to give their own age, hair, eyes, build and clothing every time, so developed photos match what was meant, and how the character looks, more consistently.
