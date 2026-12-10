@@ -11,7 +11,7 @@ arrived.
 
 ### Changed
 
-- A character who sends a photo of themselves is now told to describe their own hair, eyes, build and clothing in it every time, so the developed photo matches how the character looks more consistently.
+- Photo descriptions are now asked to be plain and literal, and a character who sends a photo of themselves is told to give their own age, hair, eyes, build and clothing every time, so developed photos match what was meant, and how the character looks, more consistently.
 
 ## v0.54.2
 
