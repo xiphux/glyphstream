@@ -43,8 +43,10 @@ export function characterInstructions(startingScene: Scene): string {
 /**
  * The photo marker `#lib/texting.ts` reads, per style — on only for a
  * conversation whose preset allows photos. The image model that develops it
- * sees only this description, hence "completely"; the ratio is picked up by the
- * draw dialog's aspect-ratio detection. A developed photo shows where its
+ * sees only this description, hence "completely" — and a character's own
+ * looks spelled out, since to the character they go without saying and a
+ * selfie came out with the wrong hair. The ratio is picked up by the draw
+ * dialog's aspect-ratio detection. A developed photo shows where its
  * marker is, so it can go anywhere in the reply, but it must be a paragraph of
  * its own — that's the unit the marker is read from. A character's covers both
  * scenes: a photo texted over, or the moment as it looks in person.
@@ -53,7 +55,8 @@ export const PHOTO_INSTRUCTIONS: Record<ReplyStyle, string> = {
 	character:
 		'To show a photo, when it fits the moment — one you send while texting, or the scene as they see it ' +
 		'in person — write it as a paragraph of its own: [photo: what it shows]. ' +
-		"The camera can't see this chat, so describe the picture completely, including how anyone in it looks, " +
+		"The camera can't see this chat or your description, so describe the picture completely, including how " +
+		"anyone in it looks; when you're in it, give your own hair, eyes, build and clothing every time, " +
 		'and give its aspect ratio: 3:4, 2:3 or 9:16 upright; 4:3, 3:2 or 16:9 sideways.',
 	standard:
 		'To share a photo, when it fits, write it as a paragraph of its own: [photo: what it shows]. ' +

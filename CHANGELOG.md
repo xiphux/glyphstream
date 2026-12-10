@@ -9,6 +9,10 @@ arrived.
 
 ## Unreleased
 
+### Changed
+
+- A character who sends a photo of themselves is now told to describe their own hair, eyes, build and clothing in it every time, so the developed photo matches how the character looks more consistently.
+
 ## v0.54.2
 
 ### Changed
