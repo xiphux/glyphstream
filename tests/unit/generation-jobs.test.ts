@@ -1230,10 +1230,14 @@ describe('a texting photo', () => {
 		mocks.imageGeneration.mockRejectedValueOnce(new Error('out of memory'));
 		await drain(submitGenerationJob(photoJob(s, 0, { compareId: 'cmp-1' }, 'bridge::flux')));
 		await drain(submitGenerationJob(photoJob(s, 0, { compareId: 'cmp-1' }, 'bridge::sdxl')));
-		expect(versions(s).map((v) => [v.modelId, v.error])).toEqual([
-			['bridge::flux', 'out of memory'],
-			['bridge::sdxl', null],
-		]);
+		// Both rows can share a millisecond, and the tiebreak is a random id.
+		expect(versions(s).map((v) => [v.modelId, v.error])).toEqual(
+			expect.arrayContaining([
+				['bridge::flux', 'out of memory'],
+				['bridge::sdxl', null],
+			]),
+		);
+		expect(versions(s)).toHaveLength(2);
 		// A later draw outside that comparison does replace it.
 		await drain(submitGenerationJob(photoJob(s, 0)));
 		expect(versions(s).some((v) => v.error)).toBe(false);
