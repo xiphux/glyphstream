@@ -300,8 +300,10 @@ FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6
 # and our ffmpeg don't either; apk-tools and busybox's ssl_client do — but the
 # image scan reports them, and a stale package is a stale package. A cached
 # layer would hold an older upgrade until the base image changes, so docker.yml
-# builds this stage with `no-cache-filters: runtime-base`. A local build with a
-# warm cache still reuses it unless given `--no-cache-filter runtime-base`.
+# builds with `no-cache-filters: runtime-base,runtime`. Naming runtime-base
+# alone is not enough: the runtime stage's cached RUN carries the old
+# runtime-base layers with it (see docker.yml). A local build with a warm cache
+# reuses them unless given `--no-cache-filter runtime-base,runtime`.
 #
 # libdav1d is for our ffmpeg (copied in by the runtime stage): the one codec
 # library it links against rather than implements — ffmpeg's own AV1 decoder

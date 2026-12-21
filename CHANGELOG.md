@@ -9,6 +9,10 @@ arrived.
 
 ## Unreleased
 
+### Security
+
+- Published images pick up Alpine's security updates again. Since late November they had shipped the base image's packages from then (OpenSSL, busybox, sqlite) despite the build upgrading them.
+
 ## v0.54.3
 
 ### Changed

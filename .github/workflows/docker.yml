@@ -153,9 +153,13 @@ jobs:
           # Always re-run runtime-base: its `apk upgrade` is how Alpine security
           # fixes reach the image, and a cached layer would keep the old packages
           # until the node:26-alpine digest changes (a zlib CVE fixed in the 3.24
-          # repo sat in published images this way). The stage costs seconds; the
-          # ffmpeg compile is its own stage and stays cached.
-          no-cache-filters: runtime-base
+          # repo sat in published images this way). And runtime with it: forcing
+          # a stage to re-run leaves its cache key unchanged, so the first RUN in
+          # runtime still hit the cache, and a cached result brings its own
+          # parent layers -- the old runtime-base, discarding the fresh one. Both
+          # stages cost seconds; the ffmpeg compile is its own stage and stays
+          # cached.
+          no-cache-filters: runtime-base,runtime
 
       # Boot the image that was just pushed, on its own architecture, before
       # `merge` puts a tag on it. ci.yml's smoke job boots an amd64 image it
