@@ -11,11 +11,7 @@
 	//
 	// To go back to Dependabot: `git log -- .github/dependabot.yml` has the
 	// last version, with dependabot-automerge.yml and upgrade-check.yml in the
-	// history beside it. The TypeScript-release issue that workflow also
-	// opened went with it: the npm aliases it watched are temporary, until
-	// TypeScript 7.1 makes keeping both compilers unnecessary. Until then
-	// nothing notices a TypeScript release, since Renovate and `pnpm outdated`
-	// both skip aliases.
+	// history beside it.
 	$schema: 'https://docs.renovatebot.com/renovate-schema.json',
 
 	extends: ['github>xiphux/renovate-config:default.json5'],

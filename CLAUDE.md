@@ -223,16 +223,11 @@ tests/e2e/            # playwright (production-build webServer)
     are off.
   - nothing tracks `any` spreading through the code. Annotate what comes out of
     `JSON.parse`, `res.json()` and untyped packages.
-- **Never leave `$props()` unannotated in a page component.** A bare
-  `let { data } = $props()` makes `data` `any` in a plain TS program, so
-  every `data.foo` goes unchecked — and `svelte-check` hides it, because
-  SvelteKit's route-aware inference types `data` for the language server.
-  A typo'd field then type-checks clean and fails at runtime. Both forms in
-  the tree are annotated and safe: the generated `PageData` / `LayoutData`
-  and an inline `$props<{ data: … }>()` shape. Prefer
-  `PageData` for new pages — it follows the load function instead of a
-  hand-maintained duplicate — but converting the inline ones buys type
-  safety they already have.
+- **Annotate `$props()` in a page component.** A bare `let { data } = $props()`
+  makes `data` `{}`, so every field read is an error. Prefer the generated
+  `PageData` / `LayoutData` for new pages — it follows the load function
+  instead of a hand-maintained duplicate — but the inline
+  `$props<{ data: … }>()` shape in older ones is just as safe.
 - **Throw-less `error()` / `redirect()`.** SvelteKit types both as
   `never` and throws internally — write `error(404, '…')`, not
   `throw error(404, '…')`. Control flow still narrows after the call.
@@ -347,17 +342,14 @@ exact-match `apple-touch-startup-image` media query.
   `pnpm clean --lockfile && pnpm install`. Don't take pnpm's offer to
   auto-add the version to `minimumReleaseAgeExclude`; that's a permanent
   hole punched in the policy to dodge a problem that expires on its own.
-- **`tsc` is TypeScript 7; `tsc6` is TypeScript 6.** Both are installed,
-  as npm aliases. TS7 ships no programmatic API until 7.1, and
-  svelte-check, svelte2tsx and typescript-eslint all `import 'typescript'`
-  — so `node_modules/typescript` must stay v6. It's aliased to
-  `@typescript/typescript6`, which re-exports the v6 API and renames its
-  binary to `tsc6`; real `typescript@7` is aliased to `@typescript/native`
-  and owns `tsc`. Installing both un-aliased does NOT work — each claims
-  the `tsc` bin. So `pnpm check` checks `src/` with v6 (through
-  svelte-check) and `scripts/` with the native compiler, and a bare `tsc`
-  is not the compiler that gates `src/`. Collapse this back to a plain
-  `typescript` dep once the tooling moves to the 7.1 API.
+- **TypeScript 7 only, and svelte-check's support for it is experimental.** It
+  reads `.svelte` files through `@sveltejs/ts-content-mapper`
+  (`contentMappers` in tsconfig.json), and a bare `tsc` over them needs
+  `--runExternalCode`. SvelteKit's route files are no longer typed implicitly:
+  annotate `load`, `actions` and handlers from `./$types`. The old compiler API
+  (`import ts from 'typescript'`) is gone; scripts use `typescript/sync` and
+  `typescript/ast`, as `scripts/check-promises.ts` does. A tool that still
+  needs the old one brings TypeScript 6 back into the tree.
 - **node:sqlite won't auto-promote a nested `db.transaction()` to a
   SAVEPOINT** the way better-sqlite3 did. A helper that opens its own
   `getDb().transaction()` while a caller already holds one throws "cannot

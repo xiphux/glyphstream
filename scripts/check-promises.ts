@@ -10,8 +10,8 @@
 import process from 'node:process';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API, type Checker, type Type } from '@typescript/native/sync';
-import { SyntaxKind, type Expression, type Node } from '@typescript/native/ast';
+import { API, type Checker, type Type } from 'typescript/sync';
+import { SyntaxKind, type Expression, type Node } from 'typescript/ast';
 import {
 	isAsExpression,
 	isAwaitExpression,
@@ -24,7 +24,7 @@ import {
 	isPropertyAccessExpression,
 	isSatisfiesExpression,
 	isVoidExpression,
-} from '@typescript/native/ast/is';
+} from 'typescript/ast/is';
 
 export interface FloatingPromise {
 	file: string;

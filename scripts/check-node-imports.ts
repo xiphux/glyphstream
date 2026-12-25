@@ -23,15 +23,15 @@
 import process from 'node:process';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API } from '@typescript/native/sync';
-import { SyntaxKind, type Node } from '@typescript/native/ast';
+import { API } from 'typescript/sync';
+import { SyntaxKind, type Node } from 'typescript/ast';
 import {
 	isCallExpression,
 	isExportDeclaration,
 	isImportDeclaration,
 	isNoSubstitutionTemplateLiteral,
 	isStringLiteral,
-} from '@typescript/native/ast/is';
+} from 'typescript/ast/is';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const configPath = resolve(root, 'scripts/tsconfig.json');

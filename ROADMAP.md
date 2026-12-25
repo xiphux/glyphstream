@@ -494,18 +494,6 @@ docs.
   boot, and revisit the better-sqlite3 inert-peer note in CLAUDE.md (the
   optional-peer situation may change at GA).
 
-- **Move `src/` to TypeScript 7 once `svelte-check` supports it.** TS 7 is the
-  native Go compiler; it doesn't yet expose a stable programmatic API, so
-  `svelte2tsx` / `svelte-check` (which embed the language service) crash on it
-  outright — upstream-acknowledged in the TS 7.0 release notes and in
-  sveltejs/language-tools#3063, with the API deferred to TS 7.1. Both compilers
-  are installed as npm aliases for now (see CLAUDE.md): TS 7 checks `scripts/`,
-  and `node_modules/typescript` stays v6 so svelte-check and typescript-eslint
-  can gate `src/`. Collapse to a single `typescript` dep when language-tools
-  adopts the 7.1 API. Note TS 7 also flips `strict` on by default and stops
-  auto-including `@types/*` (`types` defaults to `[]`), so `tsconfig.json` will
-  need a pass at the same time.
-
 ## Differentiation bets (exploratory)
 
 Most of the v2 list above is _the good version of a thing other chat UIs also
