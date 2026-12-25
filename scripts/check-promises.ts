@@ -5,7 +5,8 @@
  *   it, return it, give it a `.catch()`, or write `void` to say that dropping it
  *   is deliberate.
  * - One used as a condition, which is always true, or spread into an object,
- *   which adds nothing. Both are a missing `await`.
+ *   which adds nothing: a missing `await`. An async callback given to `filter`,
+ *   `some` and the like counts as a condition.
  *
  * TypeScript has no flag for the first and sees only part of the second, and no
  * linter that works with TypeScript 7 sees either in `.svelte` files. This does
