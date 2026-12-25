@@ -216,9 +216,10 @@ tests/e2e/            # playwright (production-build webServer)
   svelte-check runs with `--fail-on-warnings`). `biome.jsonc` takes bugs from
   the recommended sets and style rules one by one, each exception with its
   reason inline. Three things to know:
-  - `scripts/check-promises.ts` is what catches a dropped promise: Biome's own
-    rule sees none in `.svelte` files, nor any from `node:*`, `svelte` or
-    `$app/*`. Say `void f()` when dropping one is deliberate.
+  - `scripts/check-promises.ts` is what catches a dropped promise, or one used
+    as a condition or spread: Biome's own rules see none in `.svelte` files,
+    nor any from `node:*`, `svelte` or `$app/*`. Say `void f()` when dropping
+    one is deliberate.
   - a11y belongs to the Svelte compiler (`pnpm check`), so Biome's a11y rules
     are off.
   - nothing tracks `any` spreading through the code. Annotate what comes out of
