@@ -20,8 +20,7 @@
 	// leaves to us. `tests/**/*.js`, not `tests`: the .mjs fixtures (the mock
 	// upstream, the image smoke runner) are plain Node scripts that were never
 	// type-checked, and `$app/tsconfig` turns on checkJs. The other root
-	// *.config.ts files belong to ESLint's allowDefaultProject (eslint.config.js),
-	// and a file may not be in both.
+	// *.config.ts files are in tsconfig.node.json.
 	"include": [
 		"src",
 		"tests/**/*.ts",
@@ -30,8 +29,8 @@
 		"vite.config.ts",
 		"sveltekit.config.ts"
 	],
-	// The service worker runs with worker globals, not DOM ones; ESLint lints it
-	// under its own default project. Both entries: Kit's tsconfig validation asks
-	// for the directory form, and only the file form excludes our single file.
+	// The service worker runs with worker globals, not DOM ones; tsconfig.node.json
+	// checks it. Both entries: Kit's tsconfig validation asks for the directory
+	// form, and only the file form excludes our single file.
 	"exclude": ["src/service-worker", "src/service-worker.ts"]
 }

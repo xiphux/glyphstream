@@ -1747,8 +1747,8 @@
 				? 'active'
 				: 'queued'
 			: turn.inFlightQueued ||
-				  (turn.busy && turn.inFlightStartedAt === null) ||
-				  turn.recoveredQueued
+					(turn.busy && turn.inFlightStartedAt === null) ||
+					turn.recoveredQueued
 				? 'queued'
 				: 'active',
 	);
@@ -2693,7 +2693,9 @@
 						original as a branch); Cancel discards.
 					-->
 								<!-- Lazy: off the initial load, and warmed at idle (see onMount). -->
-								{#await import('#lib/components/chat/EditMessageForm.svelte') then { default: EditMessageForm }}
+								{#await import(
+									'#lib/components/chat/EditMessageForm.svelte'
+								) then { default: EditMessageForm }}
 									<EditMessageForm
 										bind:editText={edit.text}
 										attachments={edit.attachments}
@@ -2743,7 +2745,9 @@
 									checkIn={checkInNoteFor(m)}
 								/>
 							{/if}
-							{#if (m.role === 'user' || m.role === 'assistant') && m.id !== edit.messageId && !mergeWithNext}
+							{#if (m.role === 'user' || m.role === 'assistant') &&
+								m.id !== edit.messageId &&
+								!mergeWithNext}
 								{@const branchHead = turnHeadById.get(m.id) ?? m}
 								<MessageActions
 									message={m}

@@ -336,8 +336,9 @@ describe('POST /tool-approval — resuming a scheduled run', () => {
 		runState: 'needs_input' | 'done',
 		opts: { afterEarlierTurn?: boolean; afterEditedPrompt?: boolean } = {},
 	) {
-		const { createScheduledTask, insertScheduledRun, updateScheduledRun } =
-			await import('#lib/server/db/queries/scheduled-tasks.js');
+		const { createScheduledTask, insertScheduledRun, updateScheduledRun } = await import(
+			'#lib/server/db/queries/scheduled-tasks.js'
+		);
 		const { conversations } = await import('#lib/server/db/schema.js');
 		const { eq } = await import('drizzle-orm');
 		const seeded = seedPendingApproval(opts);
@@ -444,8 +445,9 @@ describe('POST /tool-approval — resuming a scheduled run', () => {
 			await approve(conversationId, userId, [{ toolCallId: 'call_1', action: 'allow_schedule' }]);
 
 			expect(mocks.executions).toBe(1);
-			const { getScheduledTask, listScheduledRuns } =
-				await import('#lib/server/db/queries/scheduled-tasks.js');
+			const { getScheduledTask, listScheduledRuns } = await import(
+				'#lib/server/db/queries/scheduled-tasks.js'
+			);
 			expect(getScheduledTask(task.id, userId)?.toolPolicy.allowed).toEqual([]);
 			const [opts] = mocks.relayCalls as Array<{ onOutcome?: unknown; toolPolicy?: unknown }>;
 			expect(opts.onOutcome).toBeUndefined();

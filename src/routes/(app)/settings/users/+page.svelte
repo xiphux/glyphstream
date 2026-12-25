@@ -240,7 +240,8 @@
 						<div class="min-w-0">
 							<span class="font-medium capitalize">{inv.role}</span>
 							<span class="text-fg-muted">
-								· {status === 'active'
+								·
+								{status === 'active'
 									? `expires ${formatDate(inv.expiresAt)}`
 									: `expired ${formatDate(inv.expiresAt)}`}
 							</span>
@@ -299,10 +300,10 @@
 							{/if}
 						</div>
 						<div class="text-xs text-fg-muted">
-							{u.email ?? 'no email'} · joined {formatDate(u.createdAt)} · last login {formatDate(
-								u.lastLoginAt,
-							)}{#if inviterLabel(u.invitedByUserId)}
-								· invited by {inviterLabel(u.invitedByUserId)}{/if}
+							{u.email ?? 'no email'} · joined {formatDate(u.createdAt)} · last login
+							{formatDate(u.lastLoginAt)}{#if inviterLabel(u.invitedByUserId)}
+								· invited by {inviterLabel(u.invitedByUserId)}
+							{/if}
 						</div>
 					</div>
 					{#if u.id !== data.me}

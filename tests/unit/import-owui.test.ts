@@ -350,7 +350,7 @@ describe.skipIf(!haveRealExports)(
 			const detail = getConversationDetail(conv.id, u.id);
 			expect(detail?.modelKind).toBe('image');
 			const assistant = detail?.messages.find((m) => m.role === 'assistant');
-			const text = (assistant?.parts[0] as { type: 'text'; text: string }).text;
+			const text = (assistant!.parts[0] as { type: 'text'; text: string }).text;
 			expect(text).toContain('image unavailable');
 			expect(text).not.toContain('/api/v1/files/');
 		});

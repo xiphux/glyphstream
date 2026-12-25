@@ -36,8 +36,9 @@ vi.mock('#lib/server/mcp/tool-bridge.js', () => ({
 	},
 }));
 
-const { _resetMcpBootstrapForTests, awaitMcpReady, bootstrapMcp, isMcpReady } =
-	await import('#lib/server/mcp/bootstrap.js');
+const { _resetMcpBootstrapForTests, awaitMcpReady, bootstrapMcp, isMcpReady } = await import(
+	'#lib/server/mcp/bootstrap.js'
+);
 
 beforeEach(() => {
 	_resetMcpBootstrapForTests();

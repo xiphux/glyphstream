@@ -118,9 +118,9 @@
 
 <SettingsPage title="Skills">
 	{#snippet description()}
-		Reusable capability bundles (a <code>SKILL.md</code> plus optional bundled files). The assistant sees
-		a catalog of your enabled skills and loads a skill's full instructions on demand when a task matches.
-		Gated per-conversation by the “Agent skills” toggle.
+		Reusable capability bundles (a <code>SKILL.md</code> plus optional bundled files). The assistant
+		sees a catalog of your enabled skills and loads a skill's full instructions on demand when a
+		task matches. Gated per-conversation by the “Agent skills” toggle.
 	{/snippet}
 
 	<div class="mx-auto flex max-w-2xl flex-col gap-4">

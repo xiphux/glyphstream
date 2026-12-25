@@ -35,7 +35,7 @@ interface StartupImage {
 }
 
 /**
- * Pull the declarations out of app.html. Prettier reflows each `<link>` across
+ * Pull the declarations out of app.html. The formatter reflows each `<link>` across
  * four lines, so a line-anchored regex would quietly match nothing and turn
  * every assertion below into a vacuous pass over an empty array (hence the
  * non-empty check in the first test). Bounding on `[^>]` rather than a lazy

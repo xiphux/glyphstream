@@ -26,6 +26,7 @@
 			{isError ? 'Error' : 'Result'}
 		</div>
 		<pre
-			class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary">{prettyResult}</pre>
+			class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary"
+		>{prettyResult}</pre>
 	</div>
 {/if}

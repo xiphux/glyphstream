@@ -139,7 +139,11 @@
 			title="Copy markdown"
 			class="rounded-md p-1.5 text-fg-muted transition hover:bg-surface-sunken hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent"
 		>
-			{#if copied}<Check size={18} />{:else}<Copy size={18} />{/if}
+			{#if copied}
+				<Check size={18} />
+			{:else}
+				<Copy size={18} />
+			{/if}
 		</button>
 		<button
 			type="button"
@@ -171,7 +175,7 @@
 	     animation and LEFT-anchored (default flex placement), so it moves with the
 	     growing column's left edge — a real slide — while its fixed width keeps
 	     the text from rewrapping. Falls back to 100% at rest. -->
-	<div class="flex h-full shrink-0 flex-col" style="width: var(--pane-w, 100%)">
+	<div class="flex h-full shrink-0 flex-col" style="width: var(--pane-w, 100%);">
 		<header class="border-b border-border-strong">
 			{#if docs.length > 1}
 				<div class="flex items-center gap-2 px-2 pt-2">
@@ -209,8 +213,7 @@
 			class={['min-h-0 flex-1 overflow-y-auto px-5 py-4 transition-colors duration-500', { flash }]}
 		>
 			{#if doc.contentHtml}
-				<!-- Server-rendered markdown; safe because markdown-it runs with html=false. -->
-				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+				<!-- biome-ignore lint/nursery/noSvelteAtHtmlTags: server-rendered markdown (markdown-it html=false) -->
 				<div class="gs-prose">{@html doc.contentHtml}</div>
 			{:else}
 				<p class="text-sm italic text-fg-muted">This canvas is empty.</p>

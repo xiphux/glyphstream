@@ -237,9 +237,11 @@ character-focused design language…`;
 
 <SettingsPage title="Prompt snippets">
 	{#snippet description()}
-		Reusable pieces of a prompt — a visual style, a tone instruction, a recurring character. Type <code>
+		Reusable pieces of a prompt — a visual style, a tone instruction, a recurring character. Type
+		<code>
 			{SNIPPET_TRIGGER}
-		</code> in the message box to insert one at the cursor, then keep typing around it. Several can be
+		</code>
+		in the message box to insert one at the cursor, then keep typing around it. Several can be
 		stacked in a single prompt.
 	{/snippet}
 

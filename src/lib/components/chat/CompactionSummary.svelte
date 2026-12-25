@@ -52,8 +52,7 @@
 	{#if open}
 		<div class="border-t border-border px-3 py-2">
 			{#if message.contentHtml}
-				<!-- Server-rendered markdown; {@html} safe (markdown-it html=false). -->
-				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+				<!-- biome-ignore lint/nursery/noSvelteAtHtmlTags: server-rendered markdown (markdown-it html=false) -->
 				<div class="gs-prose">{@html message.contentHtml}</div>
 			{:else}
 				<div class="whitespace-pre-wrap">{text}</div>

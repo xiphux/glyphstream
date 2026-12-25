@@ -82,11 +82,11 @@
 		<div class="gs-prose mt-1" {@attach codeCopy && codeCopyClicks}>
 			{#if block.parts}
 				{#each block.parts as part, p (p)}
-					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+					<!-- biome-ignore lint/nursery/noSvelteAtHtmlTags: rendered markdown (markdown-it html=false) -->
 					{@html codeCopy ? withCodeCopyButtons(part) : part}
 				{/each}
 			{:else}
-				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+				<!-- biome-ignore lint/nursery/noSvelteAtHtmlTags: rendered markdown (markdown-it html=false) -->
 				{@html codeCopy ? withCodeCopyButtons(block.html) : block.html}
 			{/if}
 		</div>

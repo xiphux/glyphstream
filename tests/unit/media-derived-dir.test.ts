@@ -28,7 +28,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { Buffer } from 'node:buffer';
+import type { Buffer } from 'node:buffer';
 import { photoPng } from './_helpers/photo-png';
 
 vi.mock('#lib/server/endpoints/config.js', () => ({
@@ -36,8 +36,9 @@ vi.mock('#lib/server/endpoints/config.js', () => ({
 }));
 
 const { derivedDir, mediaDir } = await import('#lib/server/env.js');
-const { getOrCreateThumbnail, legacyThumbStoragePath, thumbStoragePath } =
-	await import('#lib/server/media/thumbnail.js');
+const { getOrCreateThumbnail, legacyThumbStoragePath, thumbStoragePath } = await import(
+	'#lib/server/media/thumbnail.js'
+);
 const { getVisionVariant, visionStoragePath } = await import('#lib/server/media/vision-variant.js');
 const { DiskMediaStore } = await import('#lib/server/media/disk-store.js');
 

@@ -288,7 +288,7 @@ function auditBaseline(base) {
 }
 
 /** Text for a workflow command, which would read `%`, CR and LF as its own. */
-const escape = (text) =>
+const escapeData = (text) =>
 	String(text).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 
 const describe = (a) => {
@@ -332,17 +332,17 @@ try {
 
 	for (const advisory of existing) {
 		console.log(
-			`::warning title=Existing advisory::${escape(describe(advisory))} -- already on the baseline commit, so not failing this run`,
+			`::warning title=Existing advisory::${escapeData(describe(advisory))} -- already on the baseline commit, so not failing this run`,
 		);
 	}
 	for (const [advisory, why] of added) {
-		console.log(`::error title=New advisory::${escape(describe(advisory) + why)}`);
+		console.log(`::error title=New advisory::${escapeData(describe(advisory) + why)}`);
 	}
 	// Every path, for whoever has to trace one. Annotations show only the first.
 	for (const [, advisory] of head) {
 		for (const dependencyPath of [...advisory.paths].sort()) {
 			const scope = advisory.prodPaths.has(dependencyPath) ? '' : ' (dev)';
-			console.log(escape(`  ${advisory.id} ${dependencyPath}${scope}`));
+			console.log(escapeData(`  ${advisory.id} ${dependencyPath}${scope}`));
 		}
 	}
 	const against = base ? ` against ${base.slice(0, 12)}` : '';
@@ -353,6 +353,6 @@ try {
 } catch (error) {
 	// Every failure here fails the audit: a report that could not be produced
 	// proves nothing about the lockfile.
-	console.log(`::error title=Audit failed::${escape(error.message)}`);
+	console.log(`::error title=Audit failed::${escapeData(error.message)}`);
 	process.exitCode = 1;
 }

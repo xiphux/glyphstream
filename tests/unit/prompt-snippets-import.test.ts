@@ -334,10 +334,10 @@ describe('parseSnippetMarkdown', () => {
 });
 
 // The docs teach this format by example, so a wrong example is a real defect —
-// and it has happened: prettier formats ```markdown fences AS markdown, and its
+// and it has happened: the formatter formats ```markdown fences AS markdown, and its
 // markdown formatter inserts a blank line after a heading, which silently
 // rewrote the canonical example into the one shape the format rejects. The
-// fences carry <!-- prettier-ignore -->; this parses the doc's own example
+// fences carry <!-- biome-ignore format -->; this parses the doc's own example
 // to make sure it stays correct if that guard is ever lost.
 describe('the worked example in docs/prompt-snippets.md', () => {
 	function firstMarkdownFence(doc: string): string {

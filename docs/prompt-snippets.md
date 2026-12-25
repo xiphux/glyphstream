@@ -98,7 +98,7 @@ real editor.
 Each snippet is a `##` heading, optional metadata lines, a blank line, then the
 body:
 
-<!-- prettier-ignore -->
+<!-- biome-ignore format: the example is read exactly as written -->
 ```markdown
 # My snippet library
 
@@ -157,7 +157,7 @@ surfaces any warnings.
 This is the one rule that bites, because a blank line after a Markdown heading
 is such a natural thing to type:
 
-<!-- prettier-ignore -->
+<!-- biome-ignore format: the example is read exactly as written -->
 ```markdown
 ## Akira Toriyama Style
 
@@ -181,7 +181,7 @@ a prompt template with its own `## Section` headings, or a fragment whose first
 line is `tags: 8k, photorealistic`. Export escapes those with a leading
 backslash so they survive re-import:
 
-<!-- prettier-ignore -->
+<!-- biome-ignore format: the example is read exactly as written -->
 ```markdown
 ## Structured Brief
 kinds: chat

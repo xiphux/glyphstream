@@ -284,7 +284,6 @@ docs.
   model to describe an image of itself and then draws that description with a
   chosen image model, and re-roll. Four decisions there are load-bearing enough
   to restate, because each looks like an implementation detail and isn't:
-
   - `assistantIdentityForMessage` (`chat-render.ts`) resolves label + avatar
     together from ONE attribution test, so a fan-out sibling or per-turn
     override can't wear a preset's face while its label says otherwise.
@@ -378,7 +377,6 @@ docs.
 /models/unload` returns success BEFORE the unload completes (so it has to be
   polled); and a model mid-request is waited for rather than interrupted, since
   it can't be our own traffic and the docs don't define the interrupt. Remaining:
-
   - _Other backends._ Only `llama-cpp-router` exists. Ollama (`keep_alive: 0`)
     and llama-swap are the obvious next strategies; a generic configured webhook
     was rejected because it can't express list-then-unload-each, but it would

@@ -169,7 +169,9 @@
 	{#if userScenes}
 		<!-- Only a real change: a switch to the scene already in effect says
 		     nothing. -->
-		{#each userScenes.switches.filter((to, i, all) => to !== (i === 0 ? scene : all[i - 1])) as to, i (i)}
+		{#each userScenes.switches.filter(
+			(to, i, all) => to !== (i === 0 ? scene : all[i - 1]),
+		) as to, i (i)}
 			<SceneDivider scene={to} />
 		{/each}
 	{/if}

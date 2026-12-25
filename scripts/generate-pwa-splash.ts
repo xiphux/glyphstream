@@ -21,10 +21,10 @@
  * absent from the table below simply gets the white screen, which is
  * why the table is exhaustive rather than "the popular ones".
  */
+import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
-import { format, resolveConfig } from 'prettier';
 import sharp from 'sharp';
 
 /** A distinct (logical size x scale) the hardware comes in. */
@@ -171,8 +171,8 @@ async function render(mark: string, px: number, py: number, bg: string): Promise
 }
 
 /**
- * One `<link>`, on a single line. app.html is not prettier-ignored, so the
- * whole file goes back through prettier at the end of the run — which reflows
+ * One `<link>`, on a single line. app.html is not excluded from Biome, so
+ * the whole file goes back through its formatter at the end of the run — which reflows
  * these onto four lines each. That costs ~1.1 KB raw (~11 bytes gzipped) over
  * the single-line form and is worth it to keep `pnpm format:check` green
  * without carving an exception out of the formatter for this file.
@@ -271,13 +271,16 @@ async function generate(state: SwapState): Promise<void> {
 		throw new Error(`Missing ${START_MARKER} / ${END_MARKER} markers in ${appHtmlPath}.`);
 	}
 	// Match the indentation the markers sit at, then hand the whole file to
-	// prettier — it owns the final shape (see linkTag), and running it here
+	// Biome — it owns the final shape (see linkTag), and running it here
 	// keeps `pnpm gen:splash && pnpm format:check` idempotent.
 	const indent = /(?:^|\n)([\t ]*)$/.exec(html.slice(0, start))?.[1] ?? '\t\t';
 	const block = tags.map((t) => `${indent}${t}`).join('\n');
 	const spliced = `${html.slice(0, start)}${START_MARKER}\n${block}\n${indent}${html.slice(end)}`;
-	const config = await resolveConfig(appHtmlPath);
-	const formatted = await format(spliced, { ...config, filepath: appHtmlPath });
+	const formatted = execFileSync(
+		'pnpm',
+		['exec', 'biome', 'format', `--stdin-file-path=${appHtmlPath}`],
+		{ input: spliced, encoding: 'utf-8' },
+	);
 
 	// Everything that can fail has now succeeded. Commit both halves. `rename`
 	// needs the destination gone first, so there is an unavoidable instant with

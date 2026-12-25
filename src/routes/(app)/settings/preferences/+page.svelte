@@ -777,7 +777,8 @@
 				<div class="flex flex-col gap-2 rounded-md border px-3 py-2 text-xs alert-warning">
 					<p>
 						<span class="font-medium">This device isn't set up to receive notifications.</span>
-						The setting above is saved to your account, but each device has to be enabled separately —
+						The setting above is saved to your account, but each device has to be enabled separately
+						—
 						{#if deviceGap === 'needs-permission'}
 							and this one hasn't granted notification permission yet. Re-installing the app to your
 							Home Screen resets that, so this is expected after adding it again.
@@ -795,15 +796,14 @@
 							? 'Enable on this device'
 							: 'Re-subscribe this device'}
 					</button>
-					<p class="opacity-80">
-						Permission: <span class="font-mono">{permissionState}</span>
-					</p>
+					<p class="opacity-80">Permission: <span class="font-mono">{permissionState}</span></p>
 				</div>
 			{:else if pushSupported}
 				<div class="text-xs text-fg-muted">
 					Permission: <span class="font-mono">{permissionState}</span>
 					{#if notificationsEnabled && deviceSubscribed}
-						· this device is subscribed{/if}
+						· this device is subscribed
+					{/if}
 				</div>
 			{/if}
 

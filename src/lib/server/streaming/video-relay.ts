@@ -13,8 +13,8 @@
  * the job, so the asset still lands.
  */
 
-import { Buffer } from 'node:buffer';
-import { Readable } from 'node:stream';
+import type { Buffer } from 'node:buffer';
+import type { Readable } from 'node:stream';
 import {
 	isPermanentRequestError,
 	videoCancel,

@@ -11,8 +11,9 @@ vi.mock('#lib/conversation-actions.js', () => ({
 	setArchived: vi.fn(async () => {}),
 }));
 
-const { shouldCommitRename, ConversationUiActions } =
-	await import('#lib/conversation-ui-actions.svelte.js');
+const { shouldCommitRename, ConversationUiActions } = await import(
+	'#lib/conversation-ui-actions.svelte.js'
+);
 const { deleteConversation } = await import('#lib/conversation-actions.js');
 const { toast } = await import('#lib/toast.svelte.js');
 

@@ -713,9 +713,8 @@
 								{/if}
 							</div>
 							<div class="mt-1 text-xs text-fg-muted">
-								Signed in {formatShortDate(s.createdAt)} · Last active {formatLastSeen(
-									s.lastSeenAt,
-								)}
+								Signed in {formatShortDate(s.createdAt)} · Last active
+								{formatLastSeen(s.lastSeenAt)}
 							</div>
 						</div>
 						<button

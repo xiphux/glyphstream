@@ -677,7 +677,8 @@ describe('startImageRelay — backpressure + failure', () => {
 		// The error frame is emitted after the insert and carries the row id, so
 		// the live grid's discard deletes the failure instead of just hiding it.
 		const err = events.find((e) => e.type === 'error') as
-			{ message: string; messageId?: string } | undefined;
+			| { message: string; messageId?: string }
+			| undefined;
 		expect(err?.messageId).toBe(sibs[0].id);
 	});
 

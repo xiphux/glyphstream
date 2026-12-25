@@ -1,0 +1,160 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": {
+		"includes": [
+			"**",
+			"!drizzle",
+			"!static",
+			"!pnpm-lock.yaml",
+			"!AUDIT-*",
+			"!**/*.svg",
+			"!.claude"
+		]
+	},
+	"formatter": { "indentStyle": "tab", "lineWidth": 100 },
+	"javascript": { "formatter": { "quoteStyle": "single" } },
+	"css": {
+		"parser": { "tailwindDirectives": true },
+		"formatter": { "quoteStyle": "single" }
+	},
+	"yaml": { "formatter": { "quoteStyle": "single" } },
+	"html": {
+		// Without this Biome reads only a component's <script>, not its markup.
+		"experimentalFullSupportEnabled": true,
+		"formatter": {
+			"enabled": true,
+			"indentScriptAndStyle": true,
+			"selfCloseVoidElements": "always"
+		}
+	},
+	"assist": { "enabled": false },
+	"linter": {
+		"rules": {
+			// Bugs come from the recommended sets; style is opt-in. No a11y: the
+			// Svelte compiler checks it (`pnpm check`), and the two disagree.
+			"preset": "none",
+			"correctness": {
+				"preset": "recommended",
+				"noProcessGlobal": "error",
+				"noUnusedFunctionParameters": "error",
+				"noUnusedImports": "error",
+				"noUnusedVariables": "error"
+			},
+			"security": { "preset": "recommended" },
+			"suspicious": {
+				"preset": "recommended",
+				"noFocusedTests": "error",
+				"noUnusedExpressions": "error",
+				"noVar": "error",
+				// `x = y = z` and `() => void (flag = false)` are used on purpose.
+				"noAssignInExpressions": "off",
+				"noDocumentCookie": "off",
+				// TypeScript infers the type from the assignments and reports it
+				// when it can't.
+				"noImplicitAnyLet": "off",
+				"useIterableCallbackReturn": { "level": "error", "options": { "checkForEach": false } }
+			},
+			"complexity": {
+				"noArguments": "error",
+				"noBannedTypes": "error",
+				"noExtraBooleanCast": "error",
+				"noUselessCatch": "error",
+				"noUselessEscapeInRegex": "error",
+				"noUselessTypeConstraint": "error",
+				"useArrowFunction": "error"
+			},
+			"style": {
+				"noCommonJs": "error",
+				"noNamespace": "error",
+				"useAsConstAssertion": "error",
+				"useConsistentObjectDefinitions": "error",
+				"useConst": "error",
+				"useImportType": "error",
+				"useNodejsImportProtocol": "error"
+			},
+			"nursery": {
+				"noSvelteAsyncStore": "error",
+				"noSvelteAtDebugTags": "error",
+				"noSvelteAtHtmlTags": "error",
+				"noSvelteInspect": "error",
+				"noSvelteInternal": "error",
+				"noSvelteObjectInTextMustaches": "error",
+				"noSvelteUnnecessaryStateWrap": "error",
+				"noUselessAssignment": "error",
+				"useSvelteRequireEachKey": "error"
+			}
+		}
+	},
+	"overrides": [
+		{
+			// Client-reachable code may not import server modules, even type-only.
+			// A type-only import compiles to nothing and type-checks fine, so nothing
+			// else catches it; but it makes the browser's contract whatever a server
+			// query happens to project (CLAUDE.md: wire types live in
+			// #lib/types/api.ts). app.d.ts is exempt because App.Locals describes
+			// server state by definition.
+			"includes": [
+				"src/**/*.ts",
+				"src/**/*.svelte",
+				"!src/lib/server/**",
+				"!src/**/+server.ts",
+				"!src/**/*.server.ts",
+				"!src/app.d.ts"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["#lib/server", "$lib/server", "**/server", "**/server/**"],
+										"message": "Client code must not import a server module. Put shared wire types in #lib/types/api.ts."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["tests/**"],
+			"linter": {
+				"rules": {
+					"correctness": { "noConstructorReturn": "off" },
+					"suspicious": { "noConfusingVoidType": "off", "noTemplateCurlyInString": "off" }
+				}
+			}
+		},
+		{
+			// Specs take `test` from fixtures/test.ts, whose auto-fixture fails a
+			// test on unexpected server-side errors or uncaught page errors. A spec
+			// importing Playwright's `test` directly silently opts out of that.
+			"includes": ["tests/e2e/**/*.spec.ts"],
+			"plugins": ["./biome/wait-for-function.grit"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"paths": {
+									"@playwright/test": "Import test/expect from './fixtures/test' — it adds the server/page error check."
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			// app.html's inline scripts run before any bundle and are kept to
+			// syntax that every browser parses.
+			"includes": ["**/*.html"],
+			"linter": { "enabled": false }
+		}
+	]
+}

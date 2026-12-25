@@ -60,10 +60,9 @@ declare const self: ServiceWorkerGlobalScope & {
 
 // Declared here rather than taken from app.d.ts's `declare global`: SvelteKit
 // excludes this file from the app's TS program (different globals/lib — see
-// the allowDefaultProject list in eslint.config.js), so that global does not
-// reach it and the constants land as error types. The values still arrive —
-// SvelteKit builds the worker in its own Vite pass, which inherits the root
-// config's `define`.
+// tsconfig.node.json), so that global does not reach it and the constants land
+// as error types. The values still arrive — SvelteKit builds the worker in its
+// own Vite pass, which inherits the root config's `define`.
 declare const __APP_VERSION__: string;
 // The root-level icons and the manifest, content-hashed — see vite.config.ts
 // for why only those.

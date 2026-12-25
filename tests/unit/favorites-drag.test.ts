@@ -10,8 +10,9 @@ vi.mock('$app/navigation', () => ({
 }));
 vi.mock('#lib/toast.svelte.js', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
-const { computeAutoScrollSpeed, computeDropPosition } =
-	await import('#lib/favorites-drag.svelte.js');
+const { computeAutoScrollSpeed, computeDropPosition } = await import(
+	'#lib/favorites-drag.svelte.js'
+);
 
 describe('computeDropPosition', () => {
 	const rect = { top: 100, height: 40 }; // midpoint at y=120

@@ -120,7 +120,8 @@
 		<div class="border-t border-border pt-2 text-fg-muted">
 			{#if data.reportedPromptTokens !== null}
 				<p>
-					Upstream reported <span class="tabular-nums text-fg-secondary">
+					Upstream reported
+					<span class="tabular-nums text-fg-secondary">
 						{tokenFmt.format(data.reportedPromptTokens)}
 					</span>
 					prompt tokens last turn; the estimate above is
@@ -129,9 +130,9 @@
 			{/if}
 			{#if imageWireBytes > 0}
 				<p class="mt-1">
-					Images are re-uploaded as {mb(imageWireBytes)} of base64 on every turn. Their token cost is
-					set by the model's tiling, not by their size, so it isn't in the estimate — it's most of the
-					gap above.
+					Images are re-uploaded as {mb(imageWireBytes)} of base64 on every turn. Their token cost
+					is set by the model's tiling, not by their size, so it isn't in the estimate — it's most
+					of the gap above.
 				</p>
 			{:else}
 				<p class="mt-1">Estimated at ~4 characters per token; the upstream's count is exact.</p>

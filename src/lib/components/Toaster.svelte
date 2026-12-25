@@ -85,7 +85,7 @@
 		role="status"
 		aria-live="polite"
 		class="gs-pop fixed left-4 right-4 z-toast flex touch-none items-center gap-3 rounded-md border border-border surface-glass px-3 py-2.5 text-sm shadow-lg sm:left-auto sm:right-4 sm:max-w-md"
-		style="top: max(1rem, calc(env(safe-area-inset-top) + 0.5rem))"
+		style="top: max(1rem, calc(env(safe-area-inset-top) + 0.5rem));"
 		style:translate={swipeDy ? `0 ${swipeDy}px` : undefined}
 		onpointerdown={onPointerDown}
 		onpointermove={onPointerMove}

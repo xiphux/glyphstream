@@ -289,7 +289,8 @@ describe('buildChatToolContext — a scheduled task’s tool policy', () => {
 	it('narrows the deferred-tool catalog with the same allowlist', async () => {
 		await buildChatToolContext({ ...noReactions, toolPolicy: policy });
 		const permit = mocks.buildToolSearchRequestContext.mock.calls[0]?.at(3) as
-			((n: string) => boolean) | undefined;
+			| ((n: string) => boolean)
+			| undefined;
 		expect(permit?.('mcp__mail__delete')).toBe(false);
 		expect(permit?.('mcp__mail__search')).toBe(true);
 	});

@@ -123,7 +123,7 @@ tests/e2e/            # playwright (production-build webServer)
   notices — but it makes the browser's contract whatever a `SELECT` happens
   to project, with no boundary at which changing a query registers as
   changing an API. The media/gallery feature did exactly this. `pnpm lint`
-  now refuses it: `no-restricted-imports` bans `#lib/server` from every file
+  now refuses it: `noRestrictedImports` bans `#lib/server` from every file
   outside `src/lib/server`, `+server.ts`, `*.server.ts` and `app.d.ts`.
 - Per-endpoint secrets use the `*_env` field convention in `config.toml`:
   the field stores the _name_ of an env var, never the secret itself.
@@ -211,22 +211,18 @@ tests/e2e/            # playwright (production-build webServer)
   `tests/component/README.md` for the bits-ui Portal + `data-state`
   gotchas; forgetting them surfaces as DOM queries silently missing
   portaled content.
-- **`pnpm lint` is `@sveltejs/eslint-config` + the full
-  `recommendedTypeChecked`, and it is at zero — keep it there.** So is
-  `pnpm check`, which runs svelte-check with `--fail-on-warnings`: an a11y or
-  compiler warning fails CI like a type error does. Every rule
-  turned off in `eslint.config.js` carries its reason inline; three are
-  load-bearing enough to restate:
-  - `svelte/no-unused-svelte-ignore` **disagrees with the compiler**. It
-    called three live `a11y_click_events_have_key_events` ignores unused,
-    and deleting them made `pnpm check` warn again. `pnpm check` is the
-    authority on which `svelte-ignore`s are live.
-  - `require-await` can't see _contractual_ async — a function assigned to a
-    `() => Promise<T>` type must be `async` even with nothing to await.
-  - `unbound-method` + `no-unnecessary-type-assertion` are off **for
-    `tests/` only** (`expect(obj.method)` never invokes the reference; a test
-    double's assertion often shapes inference — see the sharp edge below).
-    Both stay on for `src/`.
+- **Biome lints and formats; `pnpm check` does everything that needs types.**
+  Both are at zero, so keep them there (`biome lint` fails on warnings,
+  svelte-check runs with `--fail-on-warnings`). `biome.jsonc` takes bugs from
+  the recommended sets and style rules one by one, each exception with its
+  reason inline. Three things to know:
+  - `scripts/check-promises.ts` is what catches a dropped promise: Biome's own
+    rule sees none in `.svelte` files, nor any from `node:*`, `svelte` or
+    `$app/*`. Say `void f()` when dropping one is deliberate.
+  - a11y belongs to the Svelte compiler (`pnpm check`), so Biome's a11y rules
+    are off.
+  - nothing tracks `any` spreading through the code. Annotate what comes out of
+    `JSON.parse`, `res.json()` and untyped packages.
 - **Never leave `$props()` unannotated in a page component.** A bare
   `let { data } = $props()` makes `data` `any` in a plain TS program, so
   every `data.foo` goes unchecked — and `svelte-check` hides it, because
@@ -236,9 +232,7 @@ tests/e2e/            # playwright (production-build webServer)
   and an inline `$props<{ data: … }>()` shape. Prefer
   `PageData` for new pages — it follows the load function instead of a
   hand-maintained duplicate — but converting the inline ones buys type
-  safety they already have. Same for optional callback props
-  (`onPick?: (c: FanoutColumn) => void`): ESLint's Svelte parser doesn't
-  resolve those, so annotate the parameter at the call site.
+  safety they already have.
 - **Throw-less `error()` / `redirect()`.** SvelteKit types both as
   `never` and throws internally — write `error(404, '…')`, not
   `throw error(404, '…')`. Control flow still narrows after the call.
@@ -509,28 +503,6 @@ exact-match `apple-touch-startup-image` media query.
   made a `bind:value={description}` in the same block bind to the snippet, and
   hydration threw `source.equals is not a function` (custom models page). Name
   the state something else.
-- **`eslint --fix` can silently break type-checking — use `pnpm lint:fix`,
-  which type-checks afterwards.** `no-unnecessary-type-assertion` asks
-  "does the receiver already accept this expression's type?" and does NOT
-  model generic inference flowing _out_ of the argument. So for a generic
-  receiver the assertion is redundant for assignability but load-bearing for
-  what `T` infers as:
-
-  ```ts
-  vi.fn(() => null as unknown); // T = () => unknown
-  vi.fn(() => null); // T = () => null  ← autofix does this
-  ```
-
-  The mock still compiles; the later `.mockReturnValue({…})` is what fails,
-  in a different place. When this was first measured, applying it repo-wide
-  produced 50 `svelte-check` errors across 11 files, and **`pnpm test` stayed
-  green throughout** — vitest never type-checks. (Don't treat that count as
-  current; it grows with `tests/`.) `--fix-type problem,layout` does exclude the
-  rule, but 37 of typescript-eslint's 46 fixable rules are `suggestion`, so
-  that throws away most of the useful fixes; running the type-check after
-  the fix is the better guard. The rule is already off for `tests/`, where
-  every instance of this lived.
-
 - **Tailwind v4, not v3.** Three of v4's changes silently produce no CSS
   instead of erroring, and we've stepped on all three:
   - Important modifier moved from prefix to **suffix**: `mt-0!` is

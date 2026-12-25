@@ -26,7 +26,7 @@
  */
 
 import sharp from 'sharp';
-import { Buffer } from 'node:buffer';
+import type { Buffer } from 'node:buffer';
 import { mkdirSync } from 'node:fs';
 import { readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';

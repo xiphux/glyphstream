@@ -4,6 +4,7 @@ import type { AppLockState } from '#lib/server/auth/app-lock.js';
 import type { ModelEntry } from '#lib/types/api.js';
 
 declare global {
+	// biome-ignore lint/style/noNamespace: SvelteKit reads its app types from this namespace
 	namespace App {
 		// interface Error {}
 		interface Locals {

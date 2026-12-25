@@ -46,7 +46,7 @@ export default defineConfig({
 	testDir: './tests/e2e',
 	fullyParallel: false,
 	// A committed `test.describe.only` would shrink the required E2E check to
-	// that block. ESLint's preset only catches a bare `test.only`.
+	// that block. `pnpm lint` catches it too, but only in files it reads.
 	forbidOnly: !!process.env.CI,
 	workers: 1,
 	timeout: 30_000,

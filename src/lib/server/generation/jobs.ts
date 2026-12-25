@@ -38,7 +38,7 @@
  * whose tab was closed.
  */
 
-import { Buffer } from 'node:buffer';
+import type { Buffer } from 'node:buffer';
 import { generateId } from '../util/id';
 import { getEndpoint, getRegistry } from '../endpoints/registry';
 import { parseModelId } from '../endpoints/model-id';

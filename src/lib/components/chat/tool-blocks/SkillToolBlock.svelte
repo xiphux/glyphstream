@@ -52,11 +52,11 @@
 			<div class="rounded border-l-2 border-danger pl-2">
 				<div class="mb-0.5 text-[10px] font-medium uppercase tracking-wider text-danger">Error</div>
 				<pre
-					class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary">{display.body}</pre>
+					class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary"
+				>{display.body}</pre>
 			</div>
 		{:else if display.kind === 'activate'}
-			<!-- Instructions as markdown. {@html} safe: markdown-it html=false. -->
-			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+			<!-- biome-ignore lint/nursery/noSvelteAtHtmlTags: instructions as markdown (markdown-it html=false) -->
 			<div class="gs-prose text-xs">{@html bodyHtml ?? ''}</div>
 			{#if display.resources.length > 0}
 				<div class="text-[10px] text-fg-muted">
@@ -65,7 +65,8 @@
 			{/if}
 		{:else}
 			<pre
-				class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary">{display.body}</pre>
+				class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary"
+			>{display.body}</pre>
 		{/if}
 	{/snippet}
 </ToolBlockShell>

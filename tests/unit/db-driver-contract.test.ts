@@ -107,10 +107,7 @@ describe('raw sql select fields', () => {
 		// every sql<number> carries .mapWith(Number)
 		// (sql-number-fields-mapped.test.ts).
 		db.insert(users).values(user('a')).run();
-		const row = db
-			.select({ n: sql<number>`count(*)` })
-			.from(users)
-			.get();
+		const row = db.select({ n: sql<number>`count(*)` }).from(users).get();
 		expect(typeof row?.n).toBe('bigint');
 	});
 });

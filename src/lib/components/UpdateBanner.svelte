@@ -32,7 +32,7 @@
 	role="status"
 	aria-live="polite"
 	class="fixed bottom-4 left-1/2 z-update flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-border surface-glass px-3 py-2 text-sm shadow-lg"
-	style="bottom: max(1rem, calc(env(safe-area-inset-bottom) + 0.5rem))"
+	style="bottom: max(1rem, calc(env(safe-area-inset-bottom) + 0.5rem));"
 >
 	<RefreshCw size={14} strokeWidth={2.25} class="shrink-0 opacity-70" />
 	<span class="whitespace-nowrap">A new version is available.</span>

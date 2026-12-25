@@ -42,10 +42,7 @@
 
 	let textareaEl = $state<HTMLTextAreaElement | null>(null);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
-	// Typed by the surface actually used rather than the component class:
-	// ESLint's parser doesn't resolve a .svelte instance's exported
-	// functions, so `snippetMenu.handleKeydown` reads as `any` there
-	// (svelte-check resolves it fine). bind:this still accepts this.
+	// Only the part of the component used here; bind:this accepts the narrower type.
 	let snippetMenu = $state<{ handleKeydown: (e: KeyboardEvent) => boolean } | null>(null);
 
 	$effect(() => {

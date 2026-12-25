@@ -681,7 +681,8 @@ describe('startVideoRelay — backpressure + failure', () => {
 		// the sibling's id so the fan-out grid's discard can delete the row rather
 		// than only hiding the column.
 		const err = events.find((e) => e.type === 'error') as
-			{ message: string; messageId?: string } | undefined;
+			| { message: string; messageId?: string }
+			| undefined;
 		expect(err?.message).toBe('render crashed');
 		expect(err?.messageId).toBe(siblings[0].id);
 		expect(siblings[0].modelUsed).toBe('bridge::sora');

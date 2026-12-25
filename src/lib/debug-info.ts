@@ -606,7 +606,8 @@ export async function readDebugSources(version: string): Promise<DebugSources> {
 	// Read synchronously, BEFORE the await below, so the timings describe the
 	// moment the panel was opened rather than a tick later.
 	const nav = performance.getEntriesByType('navigation')[0] as
-		PerformanceNavigationTiming | undefined;
+		| PerformanceNavigationTiming
+		| undefined;
 	const paint = performance.getEntriesByType('paint');
 	const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
 	const standalone = window.matchMedia('(display-mode: standalone)').matches;

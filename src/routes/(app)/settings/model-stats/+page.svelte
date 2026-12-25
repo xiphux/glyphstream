@@ -347,7 +347,9 @@
 		</div>
 		{#if stats.length > 0 || people || m.favoritedBy > 0}
 			<p class="stats mt-1 flex flex-wrap gap-y-0.5 text-xs text-fg-muted">
-				{#if people}<span>{people}</span>{/if}
+				{#if people}
+					<span>{people}</span>
+				{/if}
 				{#if m.favoritedBy > 0}
 					<span title="People with this model among their favorites">
 						Favorite of {m.favoritedBy}

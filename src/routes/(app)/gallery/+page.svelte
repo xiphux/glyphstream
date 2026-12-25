@@ -18,7 +18,7 @@
 	import GalleryTimelineRail from '#lib/components/GalleryTimelineRail.svelte';
 	import GalleryTile from '#lib/components/GalleryTile.svelte';
 	import GalleryCornerBadges from '#lib/components/GalleryCornerBadges.svelte';
-	import { type Granularity } from '#lib/gallery-date-buckets.js';
+	import type { Granularity } from '#lib/gallery-date-buckets.js';
 	import { buildLayoutSections, monthTicksFromLayout } from '#lib/gallery-layout.js';
 	import { promptRunKey } from '#lib/gallery-stacks.js';
 	import { GalleryFeed } from '#lib/gallery-feed.svelte.js';
@@ -1035,7 +1035,11 @@
 						role="group"
 						aria-label="Filter by media kind"
 					>
-						{#each [{ k: null, label: 'All' }, { k: 'image', label: 'Images' }, { k: 'video', label: 'Videos' }] as { k, label }, i (label)}
+						{#each [
+							{ k: null, label: 'All' },
+							{ k: 'image', label: 'Images' },
+							{ k: 'video', label: 'Videos' },
+						] as { k, label }, i (label)}
 							{@const active = kindFilter === k}
 							<button
 								type="button"
@@ -1082,7 +1086,9 @@
 							class={data.favorite ? 'text-favorite' : 'text-fg-secondary'}
 							fill={data.favorite ? 'currentColor' : 'none'}
 						/>
-						{#if !compact}Favorites{/if}
+						{#if !compact}
+							Favorites
+						{/if}
 					</button>
 				{/snippet}
 				{#snippet modelFacet()}
@@ -1247,7 +1253,10 @@
 										<div
 											class="inline-flex overflow-hidden rounded-md border border-border-strong text-xs"
 										>
-											{#each [{ g: 'day', label: 'Day' }, { g: 'month', label: 'Month' }] as { g, label }, i (g)}
+											{#each [
+												{ g: 'day', label: 'Day' },
+												{ g: 'month', label: 'Month' },
+											] as { g, label }, i (g)}
 												{@const active = granularity === g}
 												<button
 													type="button"
@@ -1340,7 +1349,9 @@
 						onActivate={() => (selectMode ? toggleSelected(m.id) : showLightbox(m))}
 					>
 						{#snippet action()}
-							{#if !selectMode}{@render deleteAction(m.id)}{/if}
+							{#if !selectMode}
+								{@render deleteAction(m.id)}
+							{/if}
 						{/snippet}
 					</GalleryTile>
 				{/snippet}
@@ -1383,7 +1394,9 @@
 							selectMode ? toggleSelected(u.leaderId) : openLightboxById(u.leaderId)}
 					>
 						{#snippet action()}
-							{#if !selectMode}{@render deleteAction(u.leaderId)}{/if}
+							{#if !selectMode}
+								{@render deleteAction(u.leaderId)}
+							{/if}
 						{/snippet}
 					</GalleryTile>
 				{/snippet}
@@ -1495,7 +1508,10 @@
 								role="group"
 								aria-label="Sort results"
 							>
-								{#each [{ s: 'relevance', label: 'Relevance' }, { s: 'newest', label: 'Newest' }] as { s, label }, i (s)}
+								{#each [
+									{ s: 'relevance', label: 'Relevance' },
+									{ s: 'newest', label: 'Newest' },
+								] as { s, label }, i (s)}
 									{@const active = searchSort === s}
 									<button
 										type="button"

@@ -76,8 +76,7 @@
 	{/snippet}
 	{#snippet body()}
 		{#if argumentsHtml}
-			<!-- Server-rendered code (shiki); {@html} safe: markdown-it html=false. -->
-			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+			<!-- biome-ignore lint/nursery/noSvelteAtHtmlTags: server-rendered code (shiki, markdown-it html=false) -->
 			<div class="gs-prose text-xs">{@html argumentsHtml}</div>
 		{:else if streamingCode}
 			<div>
@@ -88,11 +87,12 @@
 					<!-- Live in-flight highlight from highlightLiveCode() — shiki's
 					     codeToHtml escapes the source itself. No markdown-it in this
 					     path, so the html=false guarantee above does NOT apply here. -->
-					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+					<!-- biome-ignore lint/nursery/noSvelteAtHtmlTags: shiki escapes the source, see above -->
 					<div class="gs-prose text-xs">{@html streamingCodeHtml}</div>
 				{:else}
 					<pre
-						class="overflow-x-auto whitespace-pre break-normal font-mono text-[11px] text-fg-secondary">{streamingCode.code}</pre>
+						class="overflow-x-auto whitespace-pre break-normal font-mono text-[11px] text-fg-secondary"
+					>{streamingCode.code}</pre>
 				{/if}
 			</div>
 		{:else if prettyArgs}
@@ -101,7 +101,8 @@
 					Arguments
 				</div>
 				<pre
-					class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary">{prettyArgs}</pre>
+					class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary"
+				>{prettyArgs}</pre>
 			</div>
 		{/if}
 		<ToolResultSection {result} {isError} />

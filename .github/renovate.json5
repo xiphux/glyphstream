@@ -84,17 +84,12 @@
 		// Thursday too. `dependencies` holds only what cannot be bundled.
 		{
 			// The svelte family moves as one, as its own group did: the compiler,
-			// kit and svelte-check, and the plugins that parse svelte syntax for
-			// eslint and prettier -- which the preset's lint list would otherwise
-			// take to Wednesday, a day apart from the compiler they have to
-			// understand.
+			// kit and svelte-check, with the content mapper that reads .svelte files
+			// for TypeScript.
 			groupName: 'test and build',
 			matchPackageNames: [
 				'svelte',
 				'svelte-check',
-				'svelte-eslint-parser',
-				'eslint-plugin-svelte',
-				'prettier-plugin-svelte',
 				'@sveltejs/**',
 				'@testing-library/svelte',
 			],
@@ -110,8 +105,7 @@
 			// the migration lands as further commits on its branch before it is
 			// merged by hand. vite-plugin-svelte is here because kit pins its major
 			// as a peer. Kept to these names rather than `@sveltejs/**`, which would
-			// drag @sveltejs/eslint-config's unrelated majors into a framework
-			// migration. Inherits the preset's major rule: no auto-merge, rebased
+			// drag unrelated majors into a framework migration. Inherits the preset's major rule: no auto-merge, rebased
 			// only on conflict.
 			groupName: 'sveltekit',
 			matchPackageNames: ['@sveltejs/kit', '@sveltejs/adapter-*', '@sveltejs/vite-plugin-svelte'],

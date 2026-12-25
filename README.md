@@ -8,10 +8,10 @@ ImageRouter, anything that speaks `/v1/chat/completions` — and aggregates
 them into a single fast chat UI with one model picker.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.jpg">
-    <img src="docs/images/hero-light.jpg" alt="GlyphStream chat view" width="820">
-  </picture>
+	<picture>
+		<source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.jpg" />
+		<img src="docs/images/hero-light.jpg" alt="GlyphStream chat view" width="820" />
+	</picture>
 </p>
 
 ## Why GlyphStream
@@ -49,7 +49,7 @@ them into a single fast chat UI with one model picker.
 ### Multi-model
 
 <p align="center">
-  <img src="docs/images/fanout.jpg" alt="Multi-model fan-out comparison grid" width="820">
+	<img src="docs/images/fanout.jpg" alt="Multi-model fan-out comparison grid" width="820" />
 </p>
 
 - Every endpoint's models in **one searchable picker**, with favorites and
@@ -66,7 +66,11 @@ them into a single fast chat UI with one model picker.
 ### Images & video
 
 <p align="center">
-  <img src="docs/images/image-chat.jpg" alt="Image conversation with the aspect-ratio picker open" width="820">
+	<img
+		src="docs/images/image-chat.jpg"
+		alt="Image conversation with the aspect-ratio picker open"
+		width="820"
+	/>
 </p>
 
 - Inline image and video generation, **image-to-image** follow-ups, and an
@@ -78,7 +82,7 @@ them into a single fast chat UI with one model picker.
 - **Conversation avatars** — the model describes itself, an image model draws it.
 
 <p align="center">
-  <img src="docs/images/gallery.jpg" alt="Media gallery" width="820">
+	<img src="docs/images/gallery.jpg" alt="Media gallery" width="820" />
 </p>
 
 [More on images & video →](docs/media.md)

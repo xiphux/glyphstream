@@ -89,7 +89,8 @@
 					Arguments
 				</div>
 				<pre
-					class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary">{prettyArgs}</pre>
+					class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-secondary"
+				>{prettyArgs}</pre>
 			</div>
 		{/if}
 		{#if status === 'pending_approval'}

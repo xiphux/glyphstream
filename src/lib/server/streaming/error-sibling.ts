@@ -16,10 +16,11 @@ import { appendMessage } from '../db/queries/messages';
 
 type AppendInput = Parameters<typeof appendMessage>[0];
 
-export interface ErrorSiblingInput extends Pick<
-	AppendInput,
-	'conversationId' | 'modelUsed' | 'genMs' | 'fanoutIndex' | 'inTransaction'
-> {
+export interface ErrorSiblingInput
+	extends Pick<
+		AppendInput,
+		'conversationId' | 'modelUsed' | 'genMs' | 'fanoutIndex' | 'inTransaction'
+	> {
 	/** The message the reply answers. */
 	parentMessageId: string;
 	/** The failure as the user sees it: the same text as the live `error` frame. */

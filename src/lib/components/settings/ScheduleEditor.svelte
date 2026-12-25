@@ -222,7 +222,8 @@
 			bind:value={prompt}
 			rows="5"
 			placeholder="Search my inbox for anything from the last day that needs a reply, and summarize it."
-			class="{inputClass} resize-y"></textarea>
+			class="{inputClass} resize-y"
+		></textarea>
 	</label>
 
 	<div class="flex flex-col gap-1">
@@ -362,7 +363,8 @@
 		<legend class="mb-1 text-xs text-fg-muted">MCP tools</legend>
 		<p class="text-xs text-fg-muted">
 			<strong>Off</strong> tools aren't offered. <strong>Ask</strong> pauses the run and notifies
-			you. <strong>Allow</strong> runs without asking — only for tools you'd trust with nobody watching.
+			you. <strong>Allow</strong> runs without asking — only for tools you'd trust with nobody
+			watching.
 		</p>
 		{#if servers.length === 0}
 			<p class="text-xs text-fg-muted">No MCP servers are configured.</p>

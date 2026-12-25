@@ -1,0 +1,7 @@
+engine biome(1.0)
+language js(typescript)
+
+`$page.waitForFunction($predicate, $...)` where {
+	$predicate <: r"async[\s\S]*",
+	register_diagnostic(span=$predicate, message="waitForFunction does not await an async predicate (a Promise is truthy). Use expect.poll(() => page.evaluate(async () => …)).", severity="error")
+}

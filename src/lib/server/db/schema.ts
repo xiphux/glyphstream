@@ -423,9 +423,7 @@ export const conversations = sqliteTable(
 		// summary across ALL users, so without this it has nothing to seek on: a full
 		// table scan plus a temp b-tree sort to satisfy `ORDER BY updated_at ASC
 		// LIMIT n`. This turns it into an index walk that stops at the limit.
-		index('idx_conversations_summary_queue')
-			.on(t.updatedAt)
-			.where(sql`${t.private} = 0`),
+		index('idx_conversations_summary_queue').on(t.updatedAt).where(sql`${t.private} = 0`),
 		// Both columns reference messages.id. SQLite enforces a parent-side
 		// delete by looking the deleted key up in each child column, and with no
 		// index that lookup is a full scan of `conversations` — once per deleted
@@ -711,9 +709,7 @@ export const memories = sqliteTable(
 		// rows INCLUDING `content` and sorts them in a temp b-tree to return 20, and
 		// the purge scans the whole table on every tick. Partial, so it holds only
 		// tombstones, which are a small minority and get purged.
-		index('idx_memories_deleted')
-			.on(t.deletedAt, t.userId)
-			.where(sql`${t.deletedAt} is not null`),
+		index('idx_memories_deleted').on(t.deletedAt, t.userId).where(sql`${t.deletedAt} is not null`),
 		// Partial index over the backfill work queue: the never-embedded rows the
 		// sweep drains. `listMemoriesNeedingEmbedding` queries `embedding IS NULL`
 		// against this so a backlog of fresh memories is fetched by index scan, not
@@ -722,16 +718,12 @@ export const memories = sqliteTable(
 		// `deleted_at IS NULL`; a soft-deleted row still carries its embedding, so
 		// it isn't in this partial index anyway, and SQLite still uses the index for
 		// the compound query.
-		index('idx_memories_unembedded')
-			.on(t.id)
-			.where(sql`${t.embedding} is null`),
+		index('idx_memories_unembedded').on(t.id).where(sql`${t.embedding} is null`),
 		// Partial index over the topic-backfill work queue: the null-topic rows the
 		// topic-backfill worker drains (rows predating the field — save_memory and
 		// update_memory always supply a topic, so this is a fixed, shrinking backlog).
 		// Same rationale as idx_memories_unembedded (incl. the deleted_at note).
-		index('idx_memories_untopiced')
-			.on(t.id)
-			.where(sql`${t.topic} is null`),
+		index('idx_memories_untopiced').on(t.id).where(sql`${t.topic} is null`),
 	],
 );
 
@@ -1009,9 +1001,7 @@ export const media = sqliteTable(
 		// in each, and without one that is a full scan per deleted row. Deleting a
 		// user with 10k media took 6.7 s on the server's only thread without
 		// these three; partial, since nearly every value is NULL.
-		index('idx_media_source_media')
-			.on(t.sourceMediaId)
-			.where(sql`${t.sourceMediaId} is not null`),
+		index('idx_media_source_media').on(t.sourceMediaId).where(sql`${t.sourceMediaId} is not null`),
 		// The trash: rows deleted from the library whose bytes haven't been purged
 		// yet. Partial, so it holds only what is currently restorable — every
 		// historical tombstone (the overwhelming majority of deleted rows) stays
@@ -1449,9 +1439,7 @@ export const scheduledTasks = sqliteTable(
 		index('idx_scheduled_tasks_user').on(t.userId, t.createdAt),
 		// The runner's tick: enabled schedules whose slot has come, across all
 		// users. Partial, so disabled schedules cost it nothing.
-		index('idx_scheduled_tasks_due')
-			.on(t.nextRunAt)
-			.where(sql`${t.enabled} = 1`),
+		index('idx_scheduled_tasks_due').on(t.nextRunAt).where(sql`${t.enabled} = 1`),
 		index('idx_scheduled_tasks_custom_model').on(t.customModelId),
 	],
 );

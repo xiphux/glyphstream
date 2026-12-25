@@ -838,7 +838,9 @@
 				title={collapsed ? 'New chat' : 'Start a new chat'}
 			>
 				<Plus size={16} strokeWidth={2.25} class="shrink-0" />
-				{#if !collapsed}<span>New chat</span>{/if}
+				{#if !collapsed}
+					<span>New chat</span>
+				{/if}
 			</a>
 			<!--
 				Search trigger. Uses the same nav-link styling as the surrounding
@@ -873,7 +875,9 @@
 					: 'hover:bg-surface-sunken/70'} {collapsed ? 'sm:justify-center sm:px-0' : ''}"
 			>
 				<Images size={16} strokeWidth={2.25} class="shrink-0" />
-				{#if !collapsed}<span>Gallery</span>{/if}
+				{#if !collapsed}
+					<span>Gallery</span>
+				{/if}
 			</a>
 			<a
 				href={resolve('settings/models')}
@@ -883,7 +887,9 @@
 					: 'hover:bg-surface-sunken/70'} {collapsed ? 'sm:justify-center sm:px-0' : ''}"
 			>
 				<SlidersHorizontal size={16} strokeWidth={2.25} class="shrink-0" />
-				{#if !collapsed}<span>Custom models</span>{/if}
+				{#if !collapsed}
+					<span>Custom models</span>
+				{/if}
 			</a>
 			<a
 				href={resolve('archived')}
@@ -893,7 +899,9 @@
 					: 'hover:bg-surface-sunken/70'} {collapsed ? 'sm:justify-center sm:px-0' : ''}"
 			>
 				<Archive size={16} strokeWidth={2.25} class="shrink-0" />
-				{#if !collapsed}<span>Archived</span>{/if}
+				{#if !collapsed}
+					<span>Archived</span>
+				{/if}
 			</a>
 		</div>
 
@@ -968,7 +976,9 @@
 									{:else}
 										<Sparkles size={16} strokeWidth={2.25} class="shrink-0 text-favorite" />
 									{/if}
-									{#if !collapsed}<span class="min-w-0 truncate">{fav.label}</span>{/if}
+									{#if !collapsed}
+										<span class="min-w-0 truncate">{fav.label}</span>
+									{/if}
 								</a>
 							</li>
 						{/each}
@@ -1067,7 +1077,9 @@
 					sessions that never open this menu.
 				-->
 				{#if accountMenuOpen}
-					{#await import('#lib/components/AccountMenuContent.svelte') then { default: AccountMenuContent }}
+					{#await import(
+						'#lib/components/AccountMenuContent.svelte'
+					) then { default: AccountMenuContent }}
 						<AccountMenuContent
 							{goto}
 							isAdmin={data.user.role === 'admin'}

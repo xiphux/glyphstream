@@ -111,8 +111,8 @@
 				{mcpUnavailable.map((s) => s.displayName).join(', ')}
 				{mcpUnavailable.length === 1 ? 'is' : 'are'} unavailable
 			</span>
-			— tools from {mcpUnavailable.length === 1 ? 'it' : 'them'} were skipped this turn. Reconnect in
-			Settings → MCP.
+			— tools from {mcpUnavailable.length === 1 ? 'it' : 'them'} were skipped this turn. Reconnect
+			in Settings → MCP.
 		</div>
 	{/if}
 {/snippet}

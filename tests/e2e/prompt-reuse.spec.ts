@@ -144,7 +144,7 @@ test.describe('flow: new chat from this prompt', () => {
 		await sendChatFromHome(page, 'a prompt that will not survive the trip');
 
 		await page.evaluate(() => {
-			Storage.prototype.setItem = function () {
+			Storage.prototype.setItem = () => {
 				throw new DOMException('QuotaExceededError');
 			};
 		});

@@ -217,9 +217,11 @@
 					class="inline-flex gap-1 rounded-2xl bg-surface-raised px-3.5 py-3 text-fg-muted"
 				>
 					<span class="size-1.5 animate-pulse rounded-full bg-current"></span>
-					<span class="size-1.5 animate-pulse rounded-full bg-current [animation-delay:150ms]"
+					<span
+						class="size-1.5 animate-pulse rounded-full bg-current [animation-delay:150ms]"
 					></span>
-					<span class="size-1.5 animate-pulse rounded-full bg-current [animation-delay:300ms]"
+					<span
+						class="size-1.5 animate-pulse rounded-full bg-current [animation-delay:300ms]"
 					></span>
 				</div>
 			{:else if item.kind === 'photo'}
@@ -243,7 +245,7 @@
 						{@render pending()}
 					{:else if 'html' in item}
 						<div class="gs-prose" {@attach codeCopy && codeCopyClicks}>
-							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+							<!-- biome-ignore lint/nursery/noSvelteAtHtmlTags: rendered markdown (markdown-it html=false) -->
 							{@html codeCopy ? withCodeCopyButtons(item.html) : item.html}
 						</div>
 					{:else}

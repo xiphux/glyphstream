@@ -518,7 +518,9 @@
 				</button>
 				<!-- A shared group's control lives on the group header: the pause is
 				     the group's, and a button per member would suggest otherwise. -->
-				{#if !isSharedGroup(group)}{@render pauseButton(group)}{/if}
+				{#if !isSharedGroup(group)}
+					{@render pauseButton(group)}
+				{/if}
 			</div>
 		</header>
 
@@ -535,8 +537,8 @@
 				<div class="break-words">{ep.error}</div>
 				{#if ep.health === 'degraded'}
 					<div class="mt-1 opacity-80">
-						Showing the {ep.modelCount} model{ep.modelCount === 1 ? '' : 's'} from the last successful
-						check — generations may still work.
+						Showing the {ep.modelCount} model{ep.modelCount === 1 ? '' : 's'} from the last
+						successful check — generations may still work.
 					</div>
 				{/if}
 			</div>
@@ -645,7 +647,9 @@
 								<li
 									class="flex items-center gap-2 rounded-md border border-dashed border-border p-2 text-xs opacity-70"
 								>
-									<span class="size-1.5 shrink-0 rounded-full bg-fg-muted" aria-hidden="true"
+									<span
+										class="size-1.5 shrink-0 rounded-full bg-fg-muted"
+										aria-hidden="true"
 									></span>
 									<span class="shrink-0 font-medium">{purposeLabel(slot.purpose)}</span>
 									{#if slot.modelId}
@@ -694,9 +698,15 @@
 		<div class="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-fg-muted">
 			<span>max_concurrent {capLabel(ep.maxConcurrent)}</span>
 			<span>timeout {ep.requestTimeoutSeconds}s</span>
-			{#if ep.providerQuirk !== 'passthrough'}<span>quirk {ep.providerQuirk}</span>{/if}
-			{#if ep.contextWindow}<span>ctx {ep.contextWindow.toLocaleString()}</span>{/if}
-			{#if ep.supportsTools}<span>tools</span>{/if}
+			{#if ep.providerQuirk !== 'passthrough'}
+				<span>quirk {ep.providerQuirk}</span>
+			{/if}
+			{#if ep.contextWindow}
+				<span>ctx {ep.contextWindow.toLocaleString()}</span>
+			{/if}
+			{#if ep.supportsTools}
+				<span>tools</span>
+			{/if}
 			<span>{ep.hasApiKey ? 'api key set' : 'no api key'}</span>
 			{#if ep.releaseStrategy}
 				<span>release {ep.releaseStrategy}</span>
@@ -738,10 +748,11 @@
 		<Pause size={13} strokeWidth={2.25} class="shrink-0" aria-hidden="true" />
 		<span>
 			{#if group.active > 0}
-				Queue paused — waiting for {group.active} running generation{group.active === 1 ? '' : 's'} to
-				finish. Nothing new will start until resumed.
+				Queue paused — waiting for {group.active} running generation{group.active === 1 ? '' : 's'}
+				to finish. Nothing new will start until resumed.
 			{:else}
-				Queue paused — nothing is running, so it's safe to restart the backend. {group.waiting > 0
+				Queue paused — nothing is running, so it's safe to restart the backend.
+				{group.waiting > 0
 					? `${group.waiting} waiting until resumed.`
 					: 'New work will wait until resumed.'}
 			{/if}

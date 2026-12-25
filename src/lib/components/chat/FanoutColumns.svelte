@@ -238,7 +238,9 @@
 								>
 									{c.queuedPaused ? 'Paused' : 'Queued'}
 								</span>
-								{#if c.queuedAhead > 0}<span>{c.queuedAhead} ahead</span>{/if}
+								{#if c.queuedAhead > 0}
+									<span>{c.queuedAhead} ahead</span>
+								{/if}
 							</p>
 						{:else}
 							<!-- Actively generating: count up from when this branch acquired
