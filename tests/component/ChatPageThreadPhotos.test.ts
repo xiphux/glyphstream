@@ -207,7 +207,7 @@ describe('chat page — a reply’s photo slot', () => {
 describe('chat page — switching a photo’s version', () => {
 	it('shows the next version at once and asks the server to keep it', async () => {
 		const patch = deferred();
-		routes.push((url, init) => (init?.method === 'PATCH' ? patch.promise : undefined));
+		routes.push((_url, init) => (init?.method === 'PATCH' ? patch.promise : undefined));
 		mount(photoChat('conv-A', [photoReply('a1', [image('v1', { shown: true }), image('v2')])]));
 
 		await fireEvent.click(button('Next version')!);
@@ -227,7 +227,7 @@ describe('chat page — switching a photo’s version', () => {
 	});
 
 	it('goes back to what was showing when the server refuses', async () => {
-		routes.push((url, init) =>
+		routes.push((_url, init) =>
 			init?.method === 'PATCH' ? json({ message: 'nope' }, 500) : undefined,
 		);
 		mount(photoChat('conv-A', [photoReply('a1', [image('v1', { shown: true }), image('v2')])]));
@@ -239,7 +239,7 @@ describe('chat page — switching a photo’s version', () => {
 	});
 
 	it('forgets a switch made here when the conversation changes', async () => {
-		routes.push((url, init) => (init?.method === 'PATCH' ? json({}) : undefined));
+		routes.push((_url, init) => (init?.method === 'PATCH' ? json({}) : undefined));
 		const reply = photoReply('a1', [image('v1', { shown: true }), image('v2')]);
 		const { rerender } = mount(photoChat('conv-A', [reply]));
 		await fireEvent.click(button('Next version')!);
@@ -262,6 +262,7 @@ describe('chat page — removing a photo', () => {
 			if (url.includes('/photos?messages=a1')) {
 				return json(state({ a1: { images: [image('v2', { shown: true })], developing: [] } }));
 			}
+			return undefined;
 		});
 		mount(photoChat('conv-A', [photoReply('a1', [image('v1', { shown: true }), image('v2')])]));
 
@@ -281,6 +282,7 @@ describe('chat page — removing a photo', () => {
 			if (url.includes('/photos?messages=a1')) {
 				return json(state({ a1: { images: [], developing: [] } }));
 			}
+			return undefined;
 		});
 		mount(photoChat('conv-A', [photoReply('a1', [image('v1', { shown: true })])]));
 
@@ -295,6 +297,7 @@ describe('chat page — removing a photo', () => {
 		routes.push((url, init) => {
 			if (init?.method === 'DELETE') return json({});
 			if (url.includes('/conv-A/photos?messages=')) return read.promise;
+			return undefined;
 		});
 		const { rerender } = mount(
 			photoChat('conv-A', [photoReply('a1', [image('v1', { shown: true })])]),
@@ -336,6 +339,7 @@ describe('chat page — a portrait', () => {
 					),
 				);
 			}
+			return undefined;
 		});
 		const load = () =>
 			photoChat(
@@ -435,6 +439,7 @@ describe('chat page — the develop watch', () => {
 			if (url.includes('/conv-B/photos?messages=b1')) {
 				return json(state({ b1: { images: [], developing: [drawing()] } }));
 			}
+			return undefined;
 		});
 		const { rerender } = mount(photoChat('conv-A', [photoReply('a1', undefined, [drawing()])]));
 		document.dispatchEvent(new Event('visibilitychange'));

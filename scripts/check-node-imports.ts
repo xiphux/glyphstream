@@ -23,45 +23,57 @@
 import process from 'node:process';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { API } from '@typescript/native/sync';
+import { SyntaxKind, type Node } from '@typescript/native/ast';
+import {
+	isCallExpression,
+	isExportDeclaration,
+	isImportDeclaration,
+	isNoSubstitutionTemplateLiteral,
+	isStringLiteral,
+} from '@typescript/native/ast/is';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const configPath = resolve(root, 'scripts/tsconfig.json');
-const config = ts.getParsedCommandLineOfConfigFile(
-	configPath,
-	{},
-	{
-		...ts.sys,
-		onUnRecoverableConfigFileDiagnostic: (d) => {
-			throw new Error(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-		},
-	},
-);
-if (!config) throw new Error(`could not read ${configPath}`);
-
-const program = ts.createProgram(config.fileNames, config.options);
 const offenders: string[] = [];
 
-function runtimeSpecifier(node: ts.Node): ts.Expression | undefined {
-	if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) return node.moduleSpecifier;
-	if (ts.isExportDeclaration(node) && !node.isTypeOnly) return node.moduleSpecifier;
-	if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+const isStringLiteralLike = (node: Node) =>
+	isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node);
+
+function runtimeSpecifier(node: Node): Node | undefined {
+	if (isImportDeclaration(node)) {
+		const typeOnly = node.importClause?.phaseModifier === SyntaxKind.TypeKeyword;
+		return typeOnly ? undefined : node.moduleSpecifier;
+	}
+	if (isExportDeclaration(node)) return node.isTypeOnly ? undefined : node.moduleSpecifier;
+	if (isCallExpression(node) && node.expression.kind === SyntaxKind.ImportKeyword) {
 		return node.arguments[0];
 	}
 	return undefined;
 }
 
-for (const sf of program.getSourceFiles()) {
-	if (sf.isDeclarationFile || sf.fileName.includes('/node_modules/')) continue;
-	const visit = (node: ts.Node): void => {
-		const spec = runtimeSpecifier(node);
-		if (spec && ts.isStringLiteralLike(spec) && /^[#$]/.test(spec.text)) {
-			const { line } = sf.getLineAndCharacterOfPosition(spec.getStart(sf));
-			offenders.push(`${relative(root, sf.fileName)}:${line + 1}: '${spec.text}'`);
-		}
-		ts.forEachChild(node, visit);
-	};
-	visit(sf);
+const api = new API({ cwd: root, runExternalCode: true });
+try {
+	const project = api
+		.createSnapshot({ openProjects: [configPath] })
+		.getConfiguredProject(configPath);
+	if (!project) throw new Error(`could not open ${configPath}`);
+	for (const name of project.program.getSourceFileNames()) {
+		if (name.endsWith('.d.ts') || name.includes('/node_modules/')) continue;
+		const source = project.program.getSourceFile(name);
+		if (!source) continue;
+		const visit = (node: Node): void => {
+			const spec = runtimeSpecifier(node);
+			if (spec && isStringLiteralLike(spec) && /^[#$]/.test(spec.text)) {
+				const { line } = source.getLineAndCharacterOfPosition(spec.getStart(source));
+				offenders.push(`${relative(root, name)}:${line + 1}: '${spec.text}'`);
+			}
+			node.forEachChild(visit);
+		};
+		visit(source);
+	}
+} finally {
+	api.close();
 }
 
 if (offenders.length > 0) {

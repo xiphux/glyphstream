@@ -21,6 +21,16 @@
 		// package.json `imports` under "bundler" resolution — no `paths`
 		// mapping needed (the `$lib` one that used to sit here went with
 		// SvelteKit 2).
-		"allowJs": true
-	}
+		"allowJs": true,
+		"allowImportingTsExtensions": true,
+		"noEmit": true
+	},
+	"include": [
+		"drizzle.config.ts",
+		"playwright.config.ts",
+		"vitest.config.ts",
+		"vitest.eval.config.ts",
+		"src/app.d.ts",
+		"src/service-worker.ts"
+	]
 }

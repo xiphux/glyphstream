@@ -284,7 +284,7 @@ const FFMPEG_THREADS = '1';
  *  can ignore everything else that shares its catch. Not a perfect line — both
  *  encoders write their output too — which is why `failed` entries expire. */
 class DecodeError extends Error {
-	readonly cause: unknown;
+	override readonly cause: unknown;
 
 	constructor(cause: unknown) {
 		super('thumbnail decode failed');

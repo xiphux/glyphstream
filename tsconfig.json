@@ -2,10 +2,20 @@
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
 		"erasableSyntaxOnly": true,
+		"noFallthroughCasesInSwitch": true,
+		"noImplicitOverride": true,
+		"noImplicitReturns": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
 		"rewriteRelativeImportExtensions": true,
 		"sourceMap": true,
 		"strict": true
 	},
+	// How TypeScript 7 reads .svelte files. Scoped to our own, so a dependency's
+	// components are read from their published declarations instead.
+	"contentMappers": [
+		{ "package": "@sveltejs/ts-content-mapper", "include": ["src/**/*", "tests/**/*"] }
+	],
 	// The same program SvelteKit 2's generated config defined, which SvelteKit 3
 	// leaves to us. `tests/**/*.js`, not `tests`: the .mjs fixtures (the mock
 	// upstream, the image smoke runner) are plain Node scripts that were never

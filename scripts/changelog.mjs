@@ -44,8 +44,8 @@ const UNRELEASED = 'Unreleased';
  *
  * CommonMark allows up to three spaces of indent, and -- the part worth a
  * function -- a BACKTICK fence's info string may not itself contain a
- * backtick. Without that rule a changelog line like ``` ```text with `code` ```
- * is read as opening a fence here while GitHub renders it as ordinary prose,
+ * backtick. Without that rule a changelog line that starts with three backticks
+ * and has inline code further along is read as opening a fence here while GitHub renders it as ordinary prose,
  * so validate reports an unclosed fence on a file that is fine, and a second
  * such line swallows every heading between the two.
  *

@@ -506,7 +506,6 @@
 	let search = $state('');
 	let highlightedIndex = $state(0);
 	let listEl = $state<HTMLElement | null>(null);
-	let searchInputEl = $state<HTMLInputElement | null>(null);
 
 	const filteredItems = $derived.by(() => {
 		// Compare mode only adds base models of an eligible kind (no presets),
@@ -820,7 +819,6 @@
 			<div class="flex items-center gap-2 border-b border-border px-3 py-2">
 				<Search size={14} strokeWidth={2.25} class="opacity-50" />
 				<input
-					bind:this={searchInputEl}
 					bind:value={search}
 					type="text"
 					placeholder="Search models…"
