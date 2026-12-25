@@ -58,12 +58,6 @@ declare const self: ServiceWorkerGlobalScope & {
 	__GLYPHSTREAM_BUILD__: string;
 };
 
-// Declared here rather than taken from app.d.ts's `declare global`: SvelteKit
-// excludes this file from the app's TS program (different globals/lib — see
-// tsconfig.node.json), so that global does not reach it and the constants land
-// as error types. The values still arrive — SvelteKit builds the worker in its
-// own Vite pass, which inherits the root config's `define`.
-declare const __APP_VERSION__: string;
 // The root-level icons and the manifest, content-hashed — see vite.config.ts
 // for why only those.
 declare const __PRECACHE_MANIFEST__: Array<{ url: string; revision: string }>;
