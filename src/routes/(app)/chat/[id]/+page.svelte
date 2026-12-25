@@ -1273,7 +1273,7 @@
 		};
 		// Called through `window` rather than via a detached reference: WebIDL
 		// does fall back to the global for a `this`-less Window operation, but
-		// leaning on that reads as a bug and trips `unbound-method`.
+		// leaning on that reads as a bug.
 		const w = window as Window & {
 			requestIdleCallback?: (cb: () => void, o?: object) => number;
 		};

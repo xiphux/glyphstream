@@ -10,9 +10,7 @@
  *   3. a later status change must still win over that toggle.
  *
  * It asserts observable behavior only — no implementation detail — so it holds
- * for both the `$state(untrack(...)) + $effect` form and the writable
- * `$derived` that `svelte/prefer-writable-derived` suggests, and fails if they
- * actually differ.
+ * however the component derives that state.
  */
 
 import { describe, expect, it } from 'vitest';

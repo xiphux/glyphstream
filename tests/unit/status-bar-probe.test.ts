@@ -93,8 +93,7 @@ beforeAll(() => {
 		const override = painted.get(el);
 		if (override === undefined) return style;
 		return new Proxy(style, {
-			// `unknown`: Reflect.get is typed `any`, and no-unsafe-return is on
-			// for tests/ as well as src/.
+			// `unknown`, so that the `any` Reflect.get returns goes no further.
 			get: (target, prop, receiver): unknown =>
 				prop === 'backgroundColor' ? override : Reflect.get(target, prop, receiver),
 		});

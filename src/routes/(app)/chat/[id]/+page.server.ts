@@ -87,9 +87,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	// `timeDb` is `string | null` again, and TS2345s. Narrowing a VARIABLE does
 	// survive — which is also why `locals.user.id` below needs no `!` after
 	// `requireUserPage`, whose assertion signature narrows `locals` itself. (A `!`
-	// on the property would also compile, and no-unnecessary-type-assertion
-	// doesn't flag it since it genuinely changes the type; the const just reads
-	// cleaner.)
+	// on the property would also compile; the const just reads cleaner.)
 	const presetId = conversation.customModelId;
 	if (presetId) {
 		const cm = timeDb(locals, () => getCustomModelForUser(presetId, locals.user.id));
