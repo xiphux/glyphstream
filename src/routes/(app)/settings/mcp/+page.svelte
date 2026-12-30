@@ -33,7 +33,7 @@
 	let busyName = $state<string | null>(null);
 	let retryingId = $state<string | null>(null);
 	// Per-server token input + in-flight flag for the per-user credential form.
-	let tokenInput = $state<Record<string, string>>({});
+	const tokenInput = $state<Record<string, string>>({});
 	let credBusyId = $state<string | null>(null);
 
 	async function saveCredential(server: ServerInfo): Promise<void> {

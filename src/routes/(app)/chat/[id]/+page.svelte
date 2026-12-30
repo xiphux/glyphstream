@@ -2693,9 +2693,9 @@
 						original as a branch); Cancel discards.
 					-->
 								<!-- Lazy: off the initial load, and warmed at idle (see onMount). -->
-								{#await import(
-									'#lib/components/chat/EditMessageForm.svelte'
-								) then { default: EditMessageForm }}
+								{#await import('#lib/components/chat/EditMessageForm.svelte') then {
+									default: EditMessageForm,
+								}}
 									<EditMessageForm
 										bind:editText={edit.text}
 										attachments={edit.attachments}

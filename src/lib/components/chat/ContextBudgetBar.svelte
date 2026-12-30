@@ -107,9 +107,9 @@
 						     loads this small chunk before the panel starts its own fetch;
 						     later opens find it cached, by the service worker's chunk cache
 						     too. -->
-						{#await import(
-							'./ContextBreakdownPanel.svelte'
-						) then { default: ContextBreakdownPanel }}
+						{#await import('./ContextBreakdownPanel.svelte') then {
+							default: ContextBreakdownPanel,
+						}}
 							<ContextBreakdownPanel {conversationId} {revision} />
 						{/await}
 					</Popover.Content>

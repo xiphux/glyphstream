@@ -1077,9 +1077,9 @@
 					sessions that never open this menu.
 				-->
 				{#if accountMenuOpen}
-					{#await import(
-						'#lib/components/AccountMenuContent.svelte'
-					) then { default: AccountMenuContent }}
+					{#await import('#lib/components/AccountMenuContent.svelte') then {
+						default: AccountMenuContent,
+					}}
 						<AccountMenuContent
 							{goto}
 							isAdmin={data.user.role === 'admin'}
