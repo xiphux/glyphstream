@@ -1240,7 +1240,7 @@
 						class="max-h-full max-w-full rounded-lg object-contain"
 					/>
 				{:else}
-					<!-- svelte-ignore a11y_media_has_caption -->
+					<!-- svelte-ignore a11y_media_has_caption, a11y_autoplay -->
 					<video
 						src="/api/media/{m.id}/content{bytesQuery}"
 						controls
