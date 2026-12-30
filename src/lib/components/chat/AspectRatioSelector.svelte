@@ -356,7 +356,7 @@
 </script>
 
 {#snippet shape(ratioValue: string, box: number, dashed = false)}
-	{@const g = glyph(ratioValue, box)}
+	{const g = $derived(glyph(ratioValue, box))}
 	<svg
 		width={box}
 		height={box}
@@ -473,7 +473,7 @@
 			<div class="mx-2 mb-1 border-t border-border"></div>
 			<div class="grid grid-cols-2 gap-1 p-2 pt-0">
 				{#each options as option (option.value)}
-					{@const isSelected = option.value === value}
+					{const isSelected = $derived(option.value === value)}
 					<button
 						type="button"
 						aria-pressed={isSelected}

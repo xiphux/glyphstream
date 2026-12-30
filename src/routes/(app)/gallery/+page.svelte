@@ -1040,7 +1040,7 @@
 							{ k: 'image', label: 'Images' },
 							{ k: 'video', label: 'Videos' },
 						] as { k, label }, i (label)}
-							{@const active = kindFilter === k}
+							{const active = $derived(kindFilter === k)}
 							<button
 								type="button"
 								onclick={() => setKind(k as 'image' | 'video' | null)}
@@ -1093,7 +1093,7 @@
 				{/snippet}
 				{#snippet modelFacet()}
 					{#if modelOptions.length >= 2 || data.model != null}
-						{@const modelActive = data.model != null}
+						{const modelActive = $derived(data.model != null)}
 						<select
 							value={data.model ?? ''}
 							onchange={(e) => setModel(e.currentTarget.value || null)}
@@ -1257,7 +1257,7 @@
 												{ g: 'day', label: 'Day' },
 												{ g: 'month', label: 'Month' },
 											] as { g, label }, i (g)}
-												{@const active = granularity === g}
+												{const active = $derived(granularity === g)}
 												<button
 													type="button"
 													onclick={() => (granularity = g as Granularity)}
@@ -1331,7 +1331,7 @@
 				     sharp for images and ffmpeg for video, disk-cached), not the
 				     full-resolution /content the lightbox pulls. -->
 				{#snippet mediaTile(m: MediaListItem)}
-					{@const isSelected = selectMode && selected.has(m.id)}
+					{const isSelected = $derived(selectMode && selected.has(m.id))}
 					<GalleryTile
 						thumbnailSrc="/api/media/{m.id}/thumbnail"
 						kind={m.kind === 'video' ? 'video' : 'image'}
@@ -1375,7 +1375,7 @@
 				     mediaTile, but built from the unit's leader + it fetches the full item
 				     lazily when opened. -->
 				{#snippet unitTile(u: GalleryUnit)}
-					{@const isSelected = selectMode && selected.has(u.leaderId)}
+					{const isSelected = $derived(selectMode && selected.has(u.leaderId))}
 					<GalleryTile
 						thumbnailSrc="/api/media/{u.leaderId}/thumbnail"
 						kind={u.leaderKind === 'video' ? 'video' : 'image'}
@@ -1404,8 +1404,8 @@
 				<!-- A stack card: a 2×2 collage of the newest members + a "+N" cell.
 				     Clicking drills into the stack. -->
 				{#snippet unitCard(u: GalleryUnit)}
-					{@const previews = u.memberCount > 4 ? u.previews.slice(0, 3) : u.previews}
-					{@const remaining = u.memberCount - previews.length}
+					{const previews = $derived(u.memberCount > 4 ? u.previews.slice(0, 3) : u.previews)}
+					{const remaining = $derived(u.memberCount - previews.length)}
 					<li
 						data-tile
 						class="group relative overflow-hidden rounded-lg border border-border bg-surface-raised transition hover:border-border-focus"
@@ -1494,7 +1494,7 @@
 				{#if searching}
 					<!-- Search: a flat grid, relevance- or newest-ordered (no date sections). Windowed as
 					     a single section. -->
-					{@const win = flatWindow(searchItems.length)}
+					{const win = $derived(flatWindow(searchItems.length))}
 					<!-- The sort sits on the results line rather than in View options: it is
 					     the one control that explains the order you're looking at, and the
 					     toolbar has no room for it at 360px. -->
@@ -1512,7 +1512,7 @@
 									{ s: 'relevance', label: 'Relevance' },
 									{ s: 'newest', label: 'Newest' },
 								] as { s, label }, i (s)}
-									{@const active = searchSort === s}
+									{const active = $derived(searchSort === s)}
 									<button
 										type="button"
 										onclick={() => setSearchSort(s as 'relevance' | 'newest')}
@@ -1539,8 +1539,8 @@
 					</ul>
 				{:else if drillUnit}
 					<!-- Drill-in: this stack's members (no date sections). -->
-					{@const drilled = drillItems ?? []}
-					{@const win = flatWindow(drilled.length)}
+					{const drilled = $derived(drillItems ?? [])}
+					{const win = $derived(flatWindow(drilled.length))}
 					<ul
 						class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
 						style={win ? `padding-top:${win.padTop}px;padding-bottom:${win.padBottom}px` : ''}
@@ -1554,14 +1554,14 @@
 					     units near the viewport render, the rest are padding + placeholders
 					     that fill as they demand-load. -->
 					{#each sections as section, i (section.key)}
-						{@const win = sectionWindows?.[i] ?? null}
+						{const win = $derived(sectionWindows?.[i] ?? null)}
 						{@render sectionHeader(section.label, section.key)}
 						<ul
 							class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
 							style={win ? `padding-top:${win.padTop}px;padding-bottom:${win.padBottom}px` : ''}
 						>
 							{#each unitIndices(section, i, win) as gi (gi)}
-								{@const unit = feed.unitAt(gi)}
+								{const unit = $derived(feed.unitAt(gi))}
 								{#if !unit}
 									{@render placeholderTile()}
 								{:else if unit.groupKind === 'solo'}

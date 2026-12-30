@@ -367,7 +367,7 @@
 			{:else}
 				<ul class="space-y-2">
 					{#each data.customModels as m (m.id)}
-						{@const active = editingId === m.id}
+						{const active = $derived(editingId === m.id)}
 						<li
 							class="group rounded-lg border p-3 transition {active
 								? 'border-surface-inverse bg-surface'

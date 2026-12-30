@@ -75,8 +75,8 @@
 </script>
 
 {#if view.shown}
-	{@const shown = view.shown}
-	{@const at = view.versions.indexOf(shown)}
+	{const shown = $derived(view.shown)}
+	{const at = $derived(view.versions.indexOf(shown))}
 	<div class={['flex max-w-[75%] flex-col gap-1', portrait ? 'w-40' : 'w-64', inBubble && 'my-2']}>
 		<div class="relative">
 			<button

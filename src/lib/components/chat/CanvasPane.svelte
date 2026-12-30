@@ -129,7 +129,7 @@
 </script>
 
 {#snippet actions()}
-	{@const empty = doc.content.length === 0}
+	{const empty = $derived(doc.content.length === 0)}
 	<div class="flex shrink-0 items-center gap-0.5">
 		<button
 			type="button"

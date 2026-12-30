@@ -200,7 +200,7 @@
 				{:else}
 					<ul class="py-1">
 						{#each results as r, i (`${r.conversationId}:${r.messageId ?? 'title'}`)}
-							{@const active = i === highlightedIdx}
+							{const active = $derived(i === highlightedIdx)}
 							<li>
 								<button
 									type="button"

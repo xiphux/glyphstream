@@ -79,8 +79,8 @@
 	The full ladder lives in app.css.
 -->
 {#if toast.current}
-	{@const t = toast.current}
-	{@const Icon = kindIcon[t.kind]}
+	{const t = $derived(toast.current)}
+	{const Icon = $derived(kindIcon[t.kind])}
 	<div
 		role="status"
 		aria-live="polite"
@@ -100,7 +100,7 @@
 			{/if}
 		</span>
 		{#if t.action}
-			{@const action = t.action}
+			{const action = $derived(t.action)}
 			<button
 				type="button"
 				onclick={async () => {

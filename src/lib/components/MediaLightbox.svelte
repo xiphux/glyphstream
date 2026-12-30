@@ -953,22 +953,24 @@
 <svelte:window onkeydown={onKey} />
 
 {#if media}
-	{@const m = media}
-	{@const hasPrompt = (m.promptFull ?? m.promptExcerpt) !== null}
-	{@const canUseAsStarting = m.kind === 'image'}
+	{const m = $derived(media)}
+	{const hasPrompt = $derived((m.promptFull ?? m.promptExcerpt) !== null)}
+	{const canUseAsStarting = $derived(m.kind === 'image')}
 	<!-- Images only: a video has no still to stand in for a preset, and the
 	     avatar surfaces render an <img>. -->
-	{@const canSetAvatar = m.kind === 'image' && !!onSetAvatar && avatarTargets.length > 0}
+	{const canSetAvatar = $derived(m.kind === 'image' && !!onSetAvatar && avatarTargets.length > 0)}
 	<!-- Whether the action row holds each kind of slot (a carousel keeps one even
 	     where it doesn't apply; see the row). -->
-	{@const avatarSlot = canSetAvatar || (showCarousel && !!onSetAvatar && avatarTargets.length > 0)}
-	{@const launchSlots = !trashed && (hasPrompt || canUseAsStarting || showCarousel)}
+	{const avatarSlot = $derived(
+		canSetAvatar || (showCarousel && !!onSetAvatar && avatarTargets.length > 0),
+	)}
+	{const launchSlots = $derived(!trashed && (hasPrompt || canUseAsStarting || showCarousel))}
 	<!-- Mid-swipe the star shows the slide ahead's when the caller knows it. With
 	     nothing known it shows neither state while `media` is behind (the old one
 	     would be a claim about an image the user has left), and through a coast
 	     from a resolved slide keeps `media`'s, as the rest of the header does
 	     until the settle (see `coasting`). -->
-	{@const starred = starAhead ?? (stale ? false : m.favorite)}
+	{const starred = $derived(starAhead ?? (stale ? false : m.favorite))}
 	<!-- svelte-ignore a11y_click_events_have_key_events a11y_interactive_supports_focus -->
 	<div
 		role="dialog"
@@ -1181,7 +1183,7 @@
 									landing slide mid-swipe, and a slide whose srcset appeared then
 									would refetch as it came into view.
 								-->
-								{@const r = responsive(s.id, s.width, s.height)}
+								{const r = $derived(responsive(s.id, s.width, s.height))}
 								<!-- Attribute order is load-bearing: Svelte sets them in source
 								     order, and `src` must come last, after everything that
 								     decides what (and whether) to fetch. Set first, a browser
@@ -1227,7 +1229,7 @@
 		{:else}
 			<div class="flex flex-1 items-center justify-center overflow-hidden [container-type:size]">
 				{#if m.kind === 'image'}
-					{@const r = responsive(m.id, m.width, m.height)}
+					{const r = $derived(responsive(m.id, m.width, m.height))}
 					<!-- `src` last; see the carousel slide's img. -->
 					<img
 						sizes={r?.sizes}
@@ -1376,9 +1378,9 @@
 					: ''}"
 			>
 				{#if launchSlots && (hasPrompt || showCarousel)}
-					{@const regenLabel = inConversation
-						? 'Regenerate in a new chat'
-						: 'Regenerate with this prompt'}
+					{const regenLabel = $derived(
+						inConversation ? 'Regenerate in a new chat' : 'Regenerate with this prompt',
+					)}
 					{#if m.originalPrompt}
 						<!-- The prompt was enhanced, so offer both: regenerate from the
 						     user's ORIGINAL (re-enhances fresh) or from the EXACT enhanced
@@ -1444,7 +1446,9 @@
 					{/if}
 				{/if}
 				{#if launchSlots && (canUseAsStarting || showCarousel)}
-					{@const editLabel = inConversation ? 'Edit in a new chat' : 'Use as starting image'}
+					{const editLabel = $derived(
+						inConversation ? 'Edit in a new chat' : 'Use as starting image',
+					)}
 					<button
 						type="button"
 						onclick={() => useAsStartingImage(m)}
@@ -1465,11 +1469,11 @@
 						{#if avatarTargets.length === 1}
 							<!-- One preset: a menu to choose between one option is a wasted
 							     click, so name it in the button instead. -->
-							{@const only = avatarTargets[0]}
-							{@const current = only.avatarMediaId === m.id}
-							{@const avatarLabel = current
-								? `Avatar for ${only.name}`
-								: `Set as avatar for ${only.name}`}
+							{const only = $derived(avatarTargets[0])}
+							{const current = $derived(only.avatarMediaId === m.id)}
+							{const avatarLabel = $derived(
+								current ? `Avatar for ${only.name}` : `Set as avatar for ${only.name}`,
+							)}
 							<button
 								type="button"
 								disabled={stale || settingAvatar || current}
@@ -1511,7 +1515,7 @@
 											Set as avatar for
 										</p>
 										{#each avatarTargets as t (t.kind + ':' + t.id)}
-											{@const current = t.avatarMediaId === m.id}
+											{const current = $derived(t.avatarMediaId === m.id)}
 											<button
 												type="button"
 												disabled={settingAvatar || current}
@@ -1563,7 +1567,7 @@
 						"starting image" in other chats), handled by the N>1
 						branch below.
 					-->
-					{@const c = conversationsUsingThis[0]}
+					{const c = $derived(conversationsUsingThis[0])}
 					<p class="text-center">
 						<span class="opacity-60">In conversation: </span>
 						<a

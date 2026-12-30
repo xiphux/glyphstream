@@ -14,7 +14,7 @@
 </script>
 
 {#if confirmDialog.pending}
-	{@const p = confirmDialog.pending}
+	{const p = $derived(confirmDialog.pending)}
 	<BaseDialog
 		open={true}
 		onCancel={() => confirmDialog.cancel()}

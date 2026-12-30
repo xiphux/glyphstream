@@ -30,8 +30,8 @@
 	     (many built-ins + connected MCP servers). -->
 	<div class="flex flex-col gap-0.5 overflow-y-auto overscroll-contain px-2 pb-2">
 		{#each categories as meta (meta.id)}
-			{@const sealed = isSealed(meta.id)}
-			{@const enabled = displayEnabled(meta.id)}
+			{const sealed = $derived(isSealed(meta.id))}
+			{const enabled = $derived(displayEnabled(meta.id))}
 			<!-- A <label> so a tap anywhere on the row toggles the switch — a
 			     much bigger touch target than the switch alone (matters on
 			     mobile). The Switch is FIRST in DOM so it's the label's

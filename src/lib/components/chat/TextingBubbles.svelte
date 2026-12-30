@@ -169,7 +169,7 @@
 				onClick={onImageClick}
 			/>
 		{:else}
-			{@const name = speaker ?? assistantLabel}
+			{const name = $derived(speaker ?? assistantLabel)}
 			<!-- A preset with no avatar gets an initial like any other speaker,
 			     so its texts are told apart from theirs at a glance. -->
 			<span

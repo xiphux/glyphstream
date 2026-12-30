@@ -109,8 +109,8 @@
 	The shell (role=alertdialog, backdrop, Escape) lives in BaseDialog.
 -->
 {#if counts}
-	{@const c = counts}
-	{@const hasMedia = c.images > 0 || c.videos > 0}
+	{const c = $derived(counts)}
+	{const hasMedia = $derived(c.images > 0 || c.videos > 0)}
 	<BaseDialog
 		open={true}
 		onCancel={cancel}

@@ -394,7 +394,7 @@
 				{/if}
 				<ul class="flex flex-col gap-1">
 					{#each server.tools as tool (tool.registeredName)}
-						{@const current = toolStates[tool.registeredName] ?? 'off'}
+						{const current = $derived(toolStates[tool.registeredName] ?? 'off')}
 						<li class="flex items-center gap-2">
 							<span class="min-w-0 flex-1 truncate font-mono text-xs" title={tool.description}>
 								{tool.name}

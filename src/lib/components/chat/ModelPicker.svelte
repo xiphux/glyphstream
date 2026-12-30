@@ -890,7 +890,7 @@
 							</span>
 						{/if}
 						{#each modelSets as set (set.id)}
-							{@const applicable = canApplySet(set)}
+							{const applicable = $derived(canApplySet(set))}
 							<span
 								class="inline-flex items-center rounded-full border border-border bg-surface-raised text-xs {applicable
 									? ''
@@ -1008,11 +1008,11 @@
 						</div>
 					{/if}
 					{#each g.items as item, i (`${g.key}:${item.value}:${i}`)}
-						{@const idx = indexOf(item)}
-						{@const isHighlighted = idx === highlightedIndex}
-						{@const isSelected = item.value === value}
-						{@const isFavorited = favoritedSet.has(item.value)}
-						{@const compareCount = compareMode ? compareCountOf(item.value) : 0}
+						{const idx = $derived(indexOf(item))}
+						{const isHighlighted = $derived(idx === highlightedIndex)}
+						{const isSelected = $derived(item.value === value)}
+						{const isFavorited = $derived(favoritedSet.has(item.value))}
+						{const compareCount = $derived(compareMode ? compareCountOf(item.value) : 0)}
 						<div
 							class="group/row flex w-full items-center gap-2 px-3 py-1.5 text-sm transition {isHighlighted
 								? 'bg-surface-raised'
@@ -1038,7 +1038,7 @@
 									{/if}
 								</span>
 								{#if item.kind === 'image' || item.kind === 'video'}
-									{@const pill = capabilityPill(item.capabilities)}
+									{const pill = $derived(capabilityPill(item.capabilities))}
 									<!--
 										Modality pill `{inputs}2{output}` (T2I / I2I / TI2V), the whole
 										chip colored by image-attachment requirement (violet text-only,

@@ -932,11 +932,13 @@
 				<ScrollPane class="max-h-[30vh] px-2" bind:scrollEl={favScrollEl}>
 					<ul bind:this={favDrag.listEl} class="space-y-0.5">
 						{#each favoriteEntries as fav (fav.value)}
-							{@const isDragging = favDrag.draggingValue === fav.value}
-							{@const isDropBefore =
-								favDrag.dropTargetValue === fav.value && favDrag.dropPosition === 'before'}
-							{@const isDropAfter =
-								favDrag.dropTargetValue === fav.value && favDrag.dropPosition === 'after'}
+							{const isDragging = $derived(favDrag.draggingValue === fav.value)}
+							{const isDropBefore = $derived(
+								favDrag.dropTargetValue === fav.value && favDrag.dropPosition === 'before',
+							)}
+							{const isDropAfter = $derived(
+								favDrag.dropTargetValue === fav.value && favDrag.dropPosition === 'after',
+							)}
 							<li
 								animate:flip={flipParams}
 								data-value={fav.value}
@@ -1012,10 +1014,10 @@
 				<ScrollPane class="min-h-0 flex-1 px-2" bind:scrollEl={recentsScrollEl}>
 					<ul class="space-y-0.5">
 						{#each data.conversations as c (c.id)}
-							{@const href = `/chat/${c.id}`}
-							{@const active = currentPath === href || pendingPath === href}
-							{@const isRenaming = convUi.renamingId === c.id}
-							{@const activity = generationActivity(c.id)}
+							{const href = $derived(`/chat/${c.id}`)}
+							{const active = $derived(currentPath === href || pendingPath === href)}
+							{const isRenaming = $derived(convUi.renamingId === c.id)}
+							{const activity = $derived(generationActivity(c.id))}
 							<li class="group relative" data-conversation-id={c.id} animate:flip={flipParams}>
 								<SidebarConversationRow
 									{c}

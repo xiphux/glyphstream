@@ -177,7 +177,7 @@
 	</div>
 	<div class={containerClass}>
 		{#each columns as c (c.branchId)}
-			{@const blocks = blocksFor(c)}
+			{const blocks = $derived(blocksFor(c))}
 			<article class={articleClass}>
 				<header
 					class="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] font-medium tracking-wide"
@@ -258,11 +258,11 @@
 				</div>
 
 				{#if isMedia && (onPick || onRegenerate || onDiscard || onToggleFavorite)}
-					{@const starId = onToggleFavorite ? starredImageOf(c) : null}
-					{@const starred = starId !== null && isFavorite(starId)}
-					{@const starless = isColumnSettled(c) && starId === null}
-					{@const regenerable = !!onRegenerate && canRegenerate(c)}
-					{@const unregenerable = isColumnSettled(c) && !regenerable}
+					{const starId = $derived(onToggleFavorite ? starredImageOf(c) : null)}
+					{const starred = $derived(starId !== null && isFavorite(starId))}
+					{const starless = $derived(isColumnSettled(c) && starId === null)}
+					{const regenerable = $derived(!!onRegenerate && canRegenerate(c))}
+					{const unregenerable = $derived(isColumnSettled(c) && !regenerable)}
 					<!--
 						A media grid is triaged — every result gets kept, starred, re-rolled
 						or discarded — so its actions are equals: one width each, icon over

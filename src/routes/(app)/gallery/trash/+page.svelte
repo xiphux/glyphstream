@@ -207,7 +207,7 @@
 				class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
 			>
 				{#each data.items.slice(0, shown) as m (m.id)}
-					{@const isSelected = selected.has(m.id)}
+					{const isSelected = $derived(selected.has(m.id))}
 					<!-- A tap on the tile selects (this page's whole job is choosing what to
 					     restore), so the full-size view gets its own corner target, the
 					     way Google Photos does it in select mode. -->

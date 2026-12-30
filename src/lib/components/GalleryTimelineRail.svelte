@@ -103,7 +103,7 @@
 		role="presentation"
 	>
 		{#each periods as p, i (p.key)}
-			{@const yearBoundary = i === 0 || yearOf(p.key) !== yearOf(periods[i - 1].key)}
+			{const yearBoundary = $derived(i === 0 || yearOf(p.key) !== yearOf(periods[i - 1].key))}
 			<button
 				type="button"
 				onclick={() => onTickClick(p.key)}

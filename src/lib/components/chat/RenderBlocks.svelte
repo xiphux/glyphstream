@@ -112,7 +112,7 @@
 			{onApprovalSelect}
 		/>
 	{:else if block.type === 'image'}
-		{@const mediaId = block.mediaId}
+		{const mediaId = $derived(block.mediaId)}
 		<button
 			type="button"
 			onclick={() => onImageClick(mediaId)}

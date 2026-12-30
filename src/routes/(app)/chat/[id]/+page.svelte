@@ -638,8 +638,8 @@
 	}
 
 	// Precompute merge flags once per render rather than calling
-	// computeMergeFlags inside the per-row {@const} in the {#each}.
-	// Each call is O(1), but from the per-row {@const} it would run for every row on every
+	// computeMergeFlags inside the per-row {const} in the {#each}.
+	// Each call is O(1), but from the per-row {const} it would run for every row on every
 	// reactive update; building the map up-front keeps render walks
 	// linear instead of having the per-row inputs (editing id,
 	// inFlightOpen) re-trigger work for every message.
@@ -2599,7 +2599,7 @@
 						<!-- One that fired in person carries the move back to texting
 						 (`check-ins/runner.ts`); this row is never a bubble, so the
 						 divider a user row would draw for its marker goes here. -->
-						{@const moved = character ? lastSceneInParts(m.parts) : null}
+						{const moved = $derived(character ? lastSceneInParts(m.parts) : null)}
 						{#if moved && moved !== scenes.at.get(m.id)}
 							<SceneDivider scene={moved} />
 						{/if}
@@ -2638,12 +2638,14 @@
 					by collapsing the gap + sharing corners + suppressing the
 					duplicate role label / interstitial action bar.
 				-->
-						{@const merge = mergeFlagsById.get(m.id) ?? {
-							mergeWithPrev: false,
-							mergeWithNext: false,
-						}}
-						{@const mergeWithPrev = merge.mergeWithPrev}
-						{@const mergeWithNext = merge.mergeWithNext}
+						{const merge = $derived(
+							mergeFlagsById.get(m.id) ?? {
+								mergeWithPrev: false,
+								mergeWithNext: false,
+							},
+						)}
+						{const mergeWithPrev = $derived(merge.mergeWithPrev)}
+						{const mergeWithNext = $derived(merge.mergeWithNext)}
 						<!--
 					Bubble-merge gap close. Tailwind v4's `space-y-4` sets
 					`margin-block-end: 1rem` on EVERY child (not the v3 pattern
@@ -2722,7 +2724,7 @@
 									</div>
 								{/await}
 							{:else}
-								{@const identity = assistantIdentityFor(m)}
+								{const identity = $derived(assistantIdentityFor(m))}
 								<MessageBubble
 									message={m}
 									{toolResultsByCallId}
@@ -2748,7 +2750,7 @@
 							{#if (m.role === 'user' || m.role === 'assistant') &&
 								m.id !== edit.messageId &&
 								!mergeWithNext}
-								{@const branchHead = turnHeadById.get(m.id) ?? m}
+								{const branchHead = $derived(turnHeadById.get(m.id) ?? m)}
 								<MessageActions
 									message={m}
 									{branchHead}
@@ -2773,9 +2775,10 @@
 				{/if}
 
 				{#if showInFlight}
-					{@const last = visibleMessages[visibleMessages.length - 1]}
-					{@const fuseWithPrevAssistant =
-						!!last && last.role === 'assistant' && last.id !== edit.messageId}
+					{const last = $derived(visibleMessages[visibleMessages.length - 1])}
+					{const fuseWithPrevAssistant = $derived(
+						!!last && last.role === 'assistant' && last.id !== edit.messageId,
+					)}
 					<div
 						class={fuseWithPrevAssistant ? 'mt-0!' : ''}
 						in:fade={{ duration: listMounted && !reduceMotion ? 160 : 0 }}
@@ -2960,7 +2963,7 @@
 		count — the pane would just vanish on close instead of sliding out.
 	-->
 	{#if canvas.open && canvas.current && CanvasPaneComp}
-		{@const CanvasPane = CanvasPaneComp}
+		{const CanvasPane = $derived(CanvasPaneComp)}
 		<CanvasPane
 			doc={canvas.current}
 			docs={canvas.docs}

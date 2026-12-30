@@ -200,7 +200,7 @@
 			<section class="panel-card p-2">
 				<ul class="flex flex-col gap-0.5">
 					{#each data.schedules as s (s.id)}
-						{@const last = s.lastRun ? describeRun(s.lastRun) : null}
+						{const last = $derived(s.lastRun ? describeRun(s.lastRun) : null)}
 						<li class="rounded-md px-3 py-2.5 transition hover:bg-surface-sunken/70">
 							<div class="flex items-start gap-3">
 								<CalendarClock
@@ -293,7 +293,7 @@
 							{#if history[s.id]}
 								<ul class="mt-2 ml-7 flex flex-col gap-0.5 border-l border-border pl-3">
 									{#each history[s.id] as run (run.id)}
-										{@const r = describeRun(run)}
+										{const r = $derived(describeRun(run))}
 										<li class="flex gap-2 text-xs">
 											<span class="shrink-0 text-fg-muted">{when(run.slotAt, s.timezone)}</span>
 											{#if run.trigger === 'manual'}

@@ -235,7 +235,7 @@
 		{:else}
 			<ul class="divide-y divide-border rounded-lg border border-border">
 				{#each data.invites as inv (inv.id)}
-					{@const status = inviteStatus(inv)}
+					{const status = $derived(inviteStatus(inv))}
 					<li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
 						<div class="min-w-0">
 							<span class="font-medium capitalize">{inv.role}</span>

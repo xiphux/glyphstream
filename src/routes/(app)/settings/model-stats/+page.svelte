@@ -309,9 +309,9 @@
 </SettingsPage>
 
 {#snippet modelRow(m: ModelStatsModel)}
-	{@const stats = statsFor(m)}
-	{@const people = peopleLabel(m)}
-	{@const presets = presetsLabel(m)}
+	{const stats = $derived(statsFor(m))}
+	{const people = $derived(peopleLabel(m))}
+	{const presets = $derived(presetsLabel(m))}
 	<li class="py-2.5">
 		<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 			<span class="min-w-0 truncate text-sm font-medium" title={m.upstreamId}>{m.displayName}</span>
@@ -325,7 +325,7 @@
 				<span class="badge" title="The endpoint no longer lists this model">Retired</span>
 			{/if}
 			{#if isNewModel(m)}
-				{@const days = daysOfData(m)}
+				{const days = $derived(daysOfData(m))}
 				<span
 					class="badge badge-accent"
 					title="Only recently put to use: a short history, so its numbers may still move. A flag still needs enough evidence to appear."
@@ -335,10 +335,12 @@
 			{/if}
 			{#each flagsFor(m) as flag (flag.label)}
 				<span
-					class="badge"
-					class:badge-good={flag.tone === 'good'}
-					class:badge-mixed={flag.tone === 'mixed'}
-					class:badge-bad={flag.tone === 'bad'}
+					class={[
+						'badge',
+						flag.tone === 'good' && 'badge-good',
+						flag.tone === 'mixed' && 'badge-mixed',
+						flag.tone === 'bad' && 'badge-bad',
+					]}
 					title={flag.detail}
 				>
 					{flag.label}
