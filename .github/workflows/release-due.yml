@@ -27,5 +27,5 @@ jobs:
         @lucide/svelte @modelcontextprotocol/sdk @mozilla/readability
         @simplewebauthn/browser @simplewebauthn/server @sveltejs/adapter-node
         @sveltejs/kit bits-ui drizzle-orm eventsource-parser linkedom markdown-it
-        smol-toml svelte undici web-push workbox-expiration workbox-precaching
-        workbox-routing workbox-strategies workbox-window yaml
+        smol-toml svelte tailwindcss undici web-push workbox-expiration
+        workbox-precaching workbox-routing workbox-strategies workbox-window yaml
