@@ -300,8 +300,8 @@ tests/e2e/            # playwright (production-build webServer)
   high or critical (or not rated, in an npm package), and after 30 days for any
   other change to the npm packages or the base image, or for entries waiting
   under `## Unreleased`. Lesser fixes in Alpine packages and a new
-  `FFMPEG_VERSION` don't count. It runs on Mondays; the check lives in
-  [xiphux/workflows](https://github.com/xiphux/workflows). A new
+  `FFMPEG_VERSION` don't count. It runs on Mondays and after each release; the
+  check lives in [xiphux/workflows](https://github.com/xiphux/workflows). A new
   `devDependency` that the build inlines goes in its `bundled` list, or this
   check misses its updates and advisories.
 
