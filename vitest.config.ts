@@ -96,8 +96,8 @@ export default defineConfig({
 		//
 		// Not a vm pool (vmThreads/vmForks), which vitest doctor measures as
 		// faster elsewhere: here both fail, because tests/unit/vision-variant
-		// times out running sharp inside a VM context. And in heatsheet-io
-		// and football, both vm pools segfaulted intermittently with coverage
+		// times out running sharp inside a VM context. And in two other
+		// projects, both vm pools segfaulted intermittently with coverage
 		// on — about one run in ten. Plain threads involve no VM contexts.
 		// `npx vitest doctor` re-measures all of this.
 		pool: 'threads',
