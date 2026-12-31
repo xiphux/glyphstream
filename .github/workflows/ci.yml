@@ -313,13 +313,13 @@ jobs:
   # changes while the content stands still, as advisories are published — a
   # merge, or a tag, inheriting an earlier pass would ship one published since
   # against what the change added, which no earlier audit could have seen, and
-  # become the audit's next baseline (scripts/audit-baseline.sh) without ever
-  # having been audited itself. A pull request's run also audited GitHub's
-  # merge with main as it was then, which need not be the tree that merged.
-  # (One published against something locked before that only warns, on a tag
-  # as on main: a release is held to the same standard as the branch.) So no
-  # `needs`, no `if`, and the linters and the secret scan now run on every run
-  # too, which costs nothing extra inside a job that runs anyway.
+  # become the audit's next baseline without ever having been audited itself. A
+  # pull request's run also audited GitHub's merge with main as it was then,
+  # which need not be the tree that merged. (One published against something
+  # locked before that only warns, on a tag as on main: a release is held to
+  # the same standard as the branch.) So no `needs`, no `if`, and the linters
+  # and the secret scan now run on every run too, which costs nothing extra
+  # inside a job that runs anyway.
   #
   # The audit steps carry no `if`. Every step after them runs under
   # `!cancelled()`, so a red audit, or one red linter, hides no other tool's
@@ -335,7 +335,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # scripts/audit-baseline.sh looks up the last successful run.
+      # The audit looks up the last run that passed.
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -354,86 +354,33 @@ jobs:
         with:
           node-version: '26'
 
-      # What the audit compares against: the last commit CI passed on the
-      # target branch -- on a pull request too, not the branch's current tip,
-      # which can be a push that failed. See scripts/audit-baseline.sh.
-      - name: Find the audit baseline
-        id: audit-baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUDIT_WORKFLOWS: ci.yml,docker.yml
-          AUDIT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: scripts/audit-baseline.sh
-
-      # A high or critical advisory this change ADDS fails the PR, so an
-      # auto-merged update cannot bring one in unnoticed. One already on the
-      # base -- published against something already locked, often before any
-      # fix exists -- is printed as a warning instead, so it cannot hold
-      # unrelated PRs, or deadlock two that each fix one.
-      # scripts/audit-new-advisories.mjs does the comparison, against the
-      # last commit CI passed on the target branch -- on a pull request as
-      # well as a push -- so neither a direct push of several commits nor a
-      # PR onto a tip that failed can slip one in (scripts/audit-baseline.sh;
-      # hence `fetch-depth: 0` on the checkout). One the baseline had only in
-      # devDependencies counts as new once production code reaches it;
-      # another copy of one already there only warns.
+      # Fails on a high or critical advisory this change adds, compared with
+      # the last commit whose audit passed; one that was already there only
+      # warns.
       #
-      # Not `--prod`: only shiki, sharp and pyodide are runtime dependencies.
-      # Svelte, SvelteKit and everything Vite bundles into build/ are
-      # devDependencies, and they are what ships. An advisory reviewed and
+      # Development dependencies included: only shiki, sharp and pyodide are
+      # runtime ones. Svelte, SvelteKit and everything Vite bundles into build/
+      # are devDependencies, and they are what ships. An advisory reviewed and
       # found unreachable goes in pnpm-workspace.yaml under
       # auditConfig.ignoreGhsas, with the reason beside it.
       - name: Dependency audit
-        env:
-          AUDIT_BASE: ${{ steps.audit-baseline.outputs.sha }}
-        run: node scripts/audit-new-advisories.mjs
+        uses: xiphux/workflows/audit-dependencies@d928829f9308a3fbfcc3e1abb0de8d3851993e37 # v1.3.0
+        with:
+          workflows: ci.yml docker.yml
 
-      # actionlint catches workflow mistakes (bad expressions, `needs` typos,
-      # shellcheck in `run:`); zizmor catches security ones (unpinned actions,
-      # injection, permissions); hadolint catches Dockerfile ones. Each tool's
-      # intentional exceptions live in its config (.github/zizmor.yml,
-      # .hadolint.yaml), with reasons.
-      #
-      # The release binary from GitHub, checksum-pinned, not the Docker Hub
-      # image: this job gates merges and releases, and anonymous Docker Hub pulls
-      # are rate-limited per IP on runners shared with everyone else. It checks
-      # `run:` scripts with the runner image's preinstalled shellcheck. Bump
-      # the version and checksum together (from the release's checksums.txt).
+      # Accepted findings are in each tool's config, with their reasons:
+      # .github/actionlint.yaml, .github/zizmor.yml and .hadolint.yaml.
       - name: actionlint
         if: ${{ !cancelled() }}
-        env:
-          ACTIONLINT_VERSION: 1.7.12
-          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-        run: |
-          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$tarball" \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
-          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
-          "$RUNNER_TEMP/actionlint" -color
+        uses: xiphux/workflows/actionlint@d928829f9308a3fbfcc3e1abb0de8d3851993e37 # v1.3.0
 
-      # Online audits use the job's read-only token to verify that each SHA pin
-      # is a real commit of the named repo and matches its `# vX.Y.Z` comment.
-      # Annotations instead of SARIF upload: no `security-events: write` needed.
-      # The action only runs zizmor versions in its own table (pulled by digest),
-      # so `version` must be one the pinned action release knows: bumping zizmor
-      # past it fails with "Unknown version" until the action is bumped too.
       - name: zizmor
         if: ${{ !cancelled() }}
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        with:
-          version: 1.30.1
-          advanced-security: false
-          annotations: true
+        uses: xiphux/workflows/zizmor@d928829f9308a3fbfcc3e1abb0de8d3851993e37 # v1.3.0
 
-      # Picks up .hadolint.yaml from the mounted repo root. Pinned by digest, and
-      # pulled from GHCR rather than Docker Hub for the same reason as actionlint.
       - name: hadolint
         if: ${{ !cancelled() }}
-        run: >-
-          docker run --rm -v "$PWD:/repo" -w /repo
-          ghcr.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
-          hadolint Dockerfile
+        uses: xiphux/workflows/hadolint@d928829f9308a3fbfcc3e1abb0de8d3851993e37 # v1.3.0
 
       # CHANGELOG.md is the sole source of release notes, so a malformed one is
       # a release that publishes nothing -- which is what docker.yml did for 105
@@ -446,25 +393,11 @@ jobs:
         run: node scripts/changelog.mjs validate
 
       # Backstop for the pre-commit hook, which only runs where gitleaks is
-      # installed and is skipped by `--no-verify`. Scans the full history of
-      # the commit under test, not just the new commits: at this repo's size
-      # the scan takes about a second, and it needs no base-ref logic that
-      # differs between push, PR and workflow_call. Reviewed false positives:
+      # installed and is skipped by `--no-verify`. Reviewed false positives:
       # .gitleaksignore (history) and inline `gitleaks:allow` (current tree).
-      #
-      # Pinned by digest; bump the tag and digest together. --redact keeps a
-      # real hit out of the (public) job log. --log-opts=HEAD scans the history
-      # of the commit under test only: gitleaks defaults to `git log --all`,
-      # and fetch-depth 0 fetches every remote branch, so a finding on some
-      # stale, unrelated branch would otherwise fail every PR and block main
-      # publishes over a commit that doesn't contain it. (GitHub's own secret
-      # scanning still covers the whole repo.)
       - name: gitleaks
         if: ${{ !cancelled() }}
-        run: >-
-          docker run --rm -v "$PWD:/repo" -w /repo
-          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-          git . --redact --no-banner --verbose --log-opts=HEAD
+        uses: xiphux/workflows/gitleaks@d928829f9308a3fbfcc3e1abb0de8d3851993e37 # v1.3.0
 
   # Build the runtime image and boot it. Everything else in CI runs a full dev
   # install on glibc; the image installs `--prod --ignore-scripts` on
