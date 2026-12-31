@@ -288,6 +288,15 @@ tests/e2e/            # playwright (production-build webServer)
   no-empty-released-section rule: a release with nothing under `## Unreleased`
   cannot be cut, because the new section would be empty. That is deliberate.
 
+- **`release-due.yml` keeps a "Release due" issue open** while the released
+  image lacks something `main` has: at once for a fixed vulnerability rated
+  high or critical, or not rated, and after 30 days for any other change to its
+  packages or base image, or for entries waiting under `## Unreleased`. It runs
+  on Mondays; the check lives in
+  [xiphux/workflows](https://github.com/xiphux/workflows). A new
+  `devDependency` that the build inlines goes in its `bundled` list, or this
+  check misses its updates and advisories.
+
 ## Common commands
 
 ```
