@@ -9,9 +9,12 @@ arrived.
 
 ## Unreleased
 
+## v0.54.4
+
 ### Security
 
 - Published images pick up Alpine's security updates again. Since late November they had shipped the base image's packages from then (OpenSSL, busybox, sqlite) despite the build upgrading them.
+- The Docker image moves to a Node.js release that fixes several vulnerabilities, one of them critical.
 
 ## v0.54.3
 
