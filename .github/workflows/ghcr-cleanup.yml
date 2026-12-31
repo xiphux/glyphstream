@@ -50,15 +50,23 @@ jobs:
           # ReDoS safety check; `[0-9][0-9.]*` covers X / X.Y / X.Y.Z.
           use-regex: true
           exclude-tags: '^(latest|main|[0-9][0-9.]*)$'
-          # Of the remaining tagged images (the sha-* commits), keep the
-          # 20 most recent and delete older ones. Their untagged
-          # multi-arch children are reaped along with them.
+          # Of the remaining tagged images (the sha-* commits) past the
+          # minimum age below, keep the 20 most recent and delete the rest.
+          # Their untagged multi-arch children are reaped along with them.
           keep-n-tagged: 20
           # Also reap orphaned untagged manifests not referenced by any
           # retained tag (e.g. from overwritten/cancelled builds).
           delete-untagged: true
-          # Post-run integrity check: fails if any retained manifest is
-          # left with a missing child.
+          # Leave recent images alone. docker.yml pushes each architecture
+          # untagged, and creates the tagged image that points at them only
+          # once both have been tested. This action plans its deletions from a
+          # listing made at the start, so without a minimum age it could delete
+          # them in between, or just after tagging. Longer than docker.yml
+          # keeps its digest artifacts (a day), so that a failed merge can be
+          # re-run for as long as they last.
+          older-than: 2 days
+          # Post-run integrity check: logs a warning, without failing, if any
+          # retained manifest is left with a missing child.
           validate: true
           # On a manual run you can flip on dry-run (Actions → Run workflow)
           # to log the keep/delete plan without touching the registry. The
