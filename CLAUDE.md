@@ -297,9 +297,10 @@ tests/e2e/            # playwright (production-build webServer)
 
 - **`release-due.yml` keeps a "Release due" issue open** while the released
   image lacks something `main` has: at once for a fixed vulnerability rated
-  high or critical, or not rated, and after 30 days for any other change to its
-  packages or base image, or for entries waiting under `## Unreleased`. It runs
-  on Mondays; the check lives in
+  high or critical (or not rated, in an npm package), and after 30 days for any
+  other change to the npm packages or the base image, or for entries waiting
+  under `## Unreleased`. Lesser fixes in Alpine packages and a new
+  `FFMPEG_VERSION` don't count. It runs on Mondays; the check lives in
   [xiphux/workflows](https://github.com/xiphux/workflows). A new
   `devDependency` that the build inlines goes in its `bundled` list, or this
   check misses its updates and advisories.
