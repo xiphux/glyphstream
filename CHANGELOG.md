@@ -2,8 +2,8 @@
 
 What changed for people using Glyphstream, newest first.
 
-Internal work — refactors, tests, dependency bumps, CI — is deliberately absent,
-and so is any fix to a problem that never reached a release. See
+Internal work — refactors, tests, individual dependency bumps, CI — is
+deliberately absent, and so is any fix to a problem that never reached a release. See
 [`docs/`](docs/) for how a feature actually works; entries here only say that it
 arrived.
 

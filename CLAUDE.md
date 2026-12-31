@@ -253,12 +253,18 @@ tests/e2e/            # playwright (production-build webServer)
   release outright.
 
   What earns a line: features, behaviour changes, bug fixes, and anything that
-  changes what an operator configures. What does not: refactors, tests, deps,
-  CI, docs, and internal work nobody can perceive. Nor **fixes to problems
+  changes what an operator configures. What does not: refactors, tests, deps
+  (below), CI, docs, and internal work nobody can perceive. Nor **fixes to problems
   introduced earlier in the same unreleased version** — no release carried the
   bug, so to a user the fix is not a change. A feature built over ten commits
   gets _one_ entry, written from the user's side, not ten. If a commit's whole
   effect is invisible from outside, it gets no entry; that is the common case.
+
+  Dependency updates get their entry at release instead, since Renovate merges
+  them without one. If what the image ships changed since the last tag, the
+  version commit adds a single line for all of it, naming only the serious
+  vulnerabilities fixed: `- Updated dependencies, fixing a critical
+  vulnerability in Node.js.` That line alone is enough for a release.
 
   Keep entries to a line or two: the changelog says what arrived, `docs/` says
   how it works. Subheadings are `### Breaking`, `### Added`, `### Changed`,
@@ -285,8 +291,9 @@ tests/e2e/            # playwright (production-build webServer)
 
   Don't name the version any earlier — whether a release ends up a patch or a
   minor depends on what lands before it. And note the corollary of the
-  no-empty-released-section rule: a release with nothing under `## Unreleased`
-  cannot be cut, because the new section would be empty. That is deliberate.
+  no-empty-released-section rule: a release with nothing to say cannot be cut,
+  because the new section would be empty. That is deliberate. A release of
+  dependency updates alone does have something to say: the line described above.
 
 - **`release-due.yml` keeps a "Release due" issue open** while the released
   image lacks something `main` has: at once for a fixed vulnerability rated
