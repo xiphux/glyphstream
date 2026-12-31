@@ -21,7 +21,7 @@
  * the build when it finds none: a refactor that renames the file or changes how
  * the URL is written should break here, not in production.
  *
- * Plain .mjs importing nothing outside node: builtins, like changelog.mjs.
+ * Plain .mjs importing nothing outside node: builtins.
  */
 
 import { copyFileSync, readdirSync, readFileSync } from 'node:fs';

@@ -248,7 +248,7 @@ tests/e2e/            # playwright (production-build webServer)
 - **`CHANGELOG.md` is part of the change, not part of the release.** A commit
   that adds, changes or fixes something a user can notice edits `## Unreleased`
   in the _same commit_. GitHub release notes are generated from that file and
-  nothing else (`scripts/changelog.mjs`, run by docker.yml), so an entry written
+  nothing else (the shared `changelog` action, in docker.yml), so an entry written
   later is an entry that was forgotten — and a version with no section fails the
   release outright.
 

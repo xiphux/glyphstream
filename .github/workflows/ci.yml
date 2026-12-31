@@ -346,8 +346,7 @@ jobs:
           # commits back, and gitleaks scans the tested commit's history.
           fetch-depth: 0
 
-      # pnpm audit reads the lockfile, not node_modules: no install. Node also
-      # runs scripts/changelog.mjs below, which imports only node: builtins.
+      # pnpm audit reads the lockfile, not node_modules: no install.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -384,13 +383,13 @@ jobs:
 
       # CHANGELOG.md is the sole source of release notes, so a malformed one is
       # a release that publishes nothing -- which is what docker.yml did for 105
-      # releases before this. Checks the structure only (headings are Unreleased
-      # or vX.Y.Z, newest first, no released version left empty); whether an
-      # entry is WORTH writing is a review question, not a CI one. Lives here
-      # rather than in `static` because it needs no pnpm install.
+      # releases before this. Checks the structure, and that package.json's
+      # version has a section; whether an entry is WORTH writing is a review
+      # question, not a CI one. Lives here rather than in `static` because it
+      # needs no pnpm install.
       - name: Changelog
         if: ${{ !cancelled() }}
-        run: node scripts/changelog.mjs validate
+        uses: xiphux/workflows/changelog@7b5e8be282ec2decccb1ee660cb0175dab3c788d # v1.4.1
 
       # Backstop for the pre-commit hook, which only runs where gitleaks is
       # installed and is skipped by `--no-verify`. Reviewed false positives:

@@ -18,9 +18,8 @@ name: Docker
 on:
   push:
     branches: [main]
-    # Not `v*.*.*`, which also matches `v1.0.0-rc.1`. Prereleases are not
-    # supported (see scripts/changelog.mjs), so such a tag could only start a
-    # run it can never finish.
+    # Not `v*.*.*`, which also matches `v1.0.0-rc.1`. This project has no
+    # prereleases, and the release job would publish one as the latest release.
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 concurrency:
@@ -83,9 +82,9 @@ jobs:
       # be tagged anything, so a tag check behind it is meaningless -- on a tag
       # whose commit already went green, every ci.yml job is skipped.
       #
-      # The unit tests cover the realistic slip (bumping package.json without
-      # renaming `## Unreleased`) because they run on the main push and assert
-      # against package.json's version. What nothing covers is the tag and the
+      # ci.yml's changelog step covers the realistic slip (bumping package.json
+      # without a section for the version) because it runs on the main push and
+      # reads package.json's version. What nothing else covers is the tag and the
       # manifest DISAGREEING -- tagging v0.39.1 while package.json says 0.39.0.
       # That passes every check and inherits a green run.
       #
@@ -93,20 +92,16 @@ jobs:
       # tags, but `build` has already pushed both architectures' digest-only
       # blobs by then. Failing here means nothing reaches the registry at all.
       # It costs a second, twice, on tag pushes only.
+      #
+      # A section for the tag is not enough: force-moving an already-released tag
+      # onto a new commit would find that version's old section, and
+      # metadata-action's latest=auto would then drag `:latest` backwards onto it.
+      # So the action also wants the tag to be package.json's version.
       - name: The tag matches this commit and has a changelog section
         if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          # Forward: the tag names a version the changelog documents.
-          node scripts/changelog.mjs release "$TAG" > /dev/null
-          # Backward, which the forward check alone does not cover: the tag is
-          # the version this commit actually IS. Without it, force-moving an
-          # already-released tag onto a new commit finds that version's old
-          # section, passes, and metadata-action's latest=auto then drags
-          # `:latest` backwards onto it while the release body is rewritten.
-          version=$(jq -r .version package.json)
-          test "v$version" = "$TAG"
+        uses: xiphux/workflows/changelog@7b5e8be282ec2decccb1ee660cb0175dab3c788d # v1.4.1
+        with:
+          tag: ${{ github.ref_name }}
 
       # Slugify the platform string for filenames ("linux/amd64" → "linux-amd64").
       - name: Prepare platform pair
@@ -256,15 +251,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
-    env:
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Full history and tags: the notes link to the previous release, and
-          # the script checks that tag exists before linking a compare view.
-          fetch-depth: 0
 
       # Notes come from CHANGELOG.md, NOT GitHub's `generate_release_notes`,
       # which lists pull requests only. Work here lands as direct commits to
@@ -273,21 +263,19 @@ jobs:
       # out and 105 of the first 106 releases published no "What's Changed"
       # section at all (GitHub omits the heading rather than printing it empty).
       #
-      # The script exits non-zero when the tag has no CHANGELOG.md section, so a
-      # release that would have said nothing fails here instead of publishing.
-      # Needs no pnpm install: it imports nothing outside node: builtins.
+      # Fails when the tag has no CHANGELOG.md section, so a release that would
+      # have said nothing fails here instead of publishing.
       - name: Build release body
-        run: |
-          node scripts/changelog.mjs release "$TAG" > "$RUNNER_TEMP/notes.md"
-          # Belt and braces: the script already exits non-zero on a missing
-          # section, but nothing else checks the file it wrote, and an empty
-          # body_path publishes an empty release rather than failing.
-          test -s "$RUNNER_TEMP/notes.md"
+        id: changelog
+        uses: xiphux/workflows/changelog@7b5e8be282ec2decccb1ee660cb0175dab3c788d # v1.4.1
+        with:
+          tag: ${{ github.ref_name }}
+          image: ghcr.io/${{ github.repository }}
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
-          body_path: ${{ runner.temp }}/notes.md
+          body_path: ${{ steps.changelog.outputs.notes }}
 
   # Report-only vulnerability scan of the image this push just published, so
   # the Security tab reflects `main` as of each merge rather than as of the

@@ -26,9 +26,11 @@ const WORKFLOWS = join(import.meta.dirname, '..', '..', '.github', 'workflows');
 
 interface Step {
 	id?: string;
+	if?: string;
 	env?: Record<string, string>;
 	name?: string;
 	uses?: string;
+	with?: Record<string, unknown>;
 	run?: string;
 	'continue-on-error'?: boolean;
 }
@@ -195,35 +197,6 @@ describe('docker.yml cannot act on an unearned pass', () => {
 });
 
 /**
- * The release body names the architectures the image is built for, and so does
- * docker.yml's build matrix — in two files, with nothing tying them together.
- * Adding or dropping a platform is exactly the kind of change that updates the
- * matrix and forgets the prose, and the result would be a published release
- * telling people to pull an architecture that no longer exists.
- */
-describe('the release body and the build matrix agree on platforms', () => {
-	it('names every platform the matrix builds, and no others', () => {
-		const docker = parse(readFileSync(join(WORKFLOWS, 'docker.yml'), 'utf8')) as {
-			jobs: Record<string, { strategy?: { matrix?: { include?: Array<{ platform: string }> } } }>;
-		};
-		const built = (docker.jobs.build.strategy?.matrix?.include ?? [])
-			.map((entry) => entry.platform)
-			.sort();
-		expect(built.length).toBeGreaterThan(0);
-
-		const script = readFileSync(
-			join(import.meta.dirname, '..', '..', 'scripts', 'changelog.mjs'),
-			'utf8',
-		);
-		const line = /Multi-arch: (.+?)\.'/.exec(script);
-		expect(line, 'the Multi-arch line in renderRelease').not.toBeNull();
-		const named = [...(line?.[1] ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
-
-		expect(named).toEqual(built);
-	});
-});
-
-/**
  * The tag check in docker.yml's `build` job is the only thing standing between
  * a bad tag and GHCR, and it is the one guard here that `gate` can never cover:
  * gate inherits a pass by CONTENT, and the same tree can be tagged anything.
@@ -232,20 +205,18 @@ describe('the release body and the build matrix agree on platforms', () => {
  * anything is pushed to the registry (foundry pins its equivalent the same way).
  */
 describe('the tag is checked before anything reaches the registry', () => {
-	const docker = parse(readFileSync(join(WORKFLOWS, 'docker.yml'), 'utf8')) as {
-		jobs: Record<string, { steps: Array<{ name?: string; uses?: string; run?: string }> }>;
-	};
+	const steps = load('docker.yml')['build']?.steps ?? [];
+	const check = steps.findIndex((step) => step.uses?.startsWith('xiphux/workflows/changelog@'));
 
-	it('runs the changelog renderer against the tag in the job that pushes', () => {
-		const steps = docker.jobs.build.steps;
-		const check = steps.findIndex((step) => step.run?.includes('changelog.mjs release'));
-		expect(check, 'a step running `changelog.mjs release` in the build job').toBeGreaterThan(-1);
-		expect(steps[check].run).toContain('package.json');
+	it('checks the tag in the job that pushes', () => {
+		expect(check, 'a changelog step in the build job').toBeGreaterThan(-1);
+		expect(steps[check]?.if).toBe("startsWith(github.ref, 'refs/tags/v')");
+		expect(steps[check]?.['continue-on-error']).toBeUndefined();
+		// Nothing else: `manifests` could leave out package.json's version.
+		expect(steps[check]?.with).toEqual({ tag: '${{ github.ref_name }}' });
 	});
 
-	it('runs that check before the push and before the registry login', () => {
-		const steps = docker.jobs.build.steps;
-		const check = steps.findIndex((step) => step.run?.includes('changelog.mjs release'));
+	it('checks it before the push and before the registry login', () => {
 		const push = steps.findIndex((step) => step.uses?.startsWith('docker/build-push-action'));
 		const login = steps.findIndex((step) => step.uses?.startsWith('docker/login-action'));
 
