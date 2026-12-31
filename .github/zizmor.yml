@@ -2,12 +2,12 @@
 # Every exception below is a finding that was read and judged, not silenced to
 # get green. Add a new one only with the same kind of reason next to it.
 rules:
-  # Flags `cache: pnpm` and the Playwright browser cache because ci.yml is
-  # called from docker.yml, a publishing workflow. Neither cache reaches what
-  # we publish: the image installs its own dependencies from the lockfile
-  # inside the Dockerfile, and nothing from the test jobs' workspace is handed
-  # to `build`. A PR can only write caches into its own ref's scope, which
-  # `main` and tag runs never read. (docker.yml's own buildx `type=gha` layer
+  # Flags `cache: pnpm` because ci.yml is called from docker.yml, a publishing
+  # workflow. Neither it nor the shared Playwright action's browser cache
+  # reaches what we publish: the image installs its own dependencies from the
+  # lockfile inside the Dockerfile, and nothing from the test jobs' workspace
+  # is handed to `build`. A PR can only write caches into its own ref's scope,
+  # which `main` and tag runs never read. (docker.yml's own buildx `type=gha` layer
   # cache does feed the image, but that workflow runs only on main + tags.) The
   # `image` smoke job builds with buildx too: it READS docker.yml's
   # build-linux-amd64 scope but WRITES only `ci-image-smoke`, which docker.yml
