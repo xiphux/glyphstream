@@ -324,9 +324,14 @@
 		// banner. The layout's repair doesn't run when this page is reached from
 		// within the app. Both are queued here, ahead of any click: the answer is
 		// therefore written before a handler's fresher one, never over it.
-		void push.repair(notificationsEnabled);
+		let refusedByServer = false;
+		void push.repair(notificationsEnabled).then((repair) => {
+			refusedByServer = !repair.ok && repair.reason === 'not-saved';
+		});
+		// status() knows only the browser's side, so a subscription that the server
+		// didn't take would count as working.
 		void push.status().then(({ subscribed }) => {
-			deviceSubscribed = subscribed;
+			deviceSubscribed = subscribed && !refusedByServer;
 		});
 	});
 

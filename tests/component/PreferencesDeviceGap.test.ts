@@ -202,6 +202,24 @@ describe('Preferences page — per-device notification gap', () => {
 		expect(screen.getByRole('button', { name: 'Re-subscribe this device' })).toBeInTheDocument();
 	});
 
+	it('does not claim a subscription that the server refused', async () => {
+		notification.permission = 'granted';
+		getSubscription.mockResolvedValue(mkSubscription());
+		routes['POST /api/push/subscribe'] = () =>
+			Promise.resolve(new Response('refused', { status: 400 }));
+
+		const user = userEvent.setup();
+		render(PreferencesPage, {
+			props: { data: { prefs: mkPrefs({ notificationsEnabled: true }), featureCategories: [] } },
+		});
+		await settle();
+
+		expect(screen.queryByText(/this device is subscribed/)).not.toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Re-subscribe this device' }));
+		await settle();
+		expect(screen.getByText(/Could not register the subscription/)).toBeInTheDocument();
+	});
+
 	it('keeps what a click established over a slower answer from page load', async () => {
 		// The box is live while the page still asks the server and the browser.
 		// That answer must not arrive last and claim a subscription that the click

@@ -24,9 +24,9 @@ export const push = createPushClient({ ...pushStore, remove: removeStoredSubscri
  *                           install. `push.repair()` deliberately can't fix
  *                           this: healing must never prompt. Deleting and
  *                           re-adding an iOS PWA lands exactly here.
- *  - `needs-subscription` — permission is granted but no live subscription
+ *  - `needs-subscription` — permission is granted but no working subscription
  *                           exists, i.e. the repair ran and failed (push
- *                           service refused, server unreachable).
+ *                           service refused, server refused or unreachable).
  *
  * `blocked` is the caller's existing "master toggle is disabled" condition
  * (unsupported browser, iOS before Home Screen install, permission denied,
