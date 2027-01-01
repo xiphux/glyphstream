@@ -12,8 +12,8 @@
  * on sign-out by default. State that should genuinely persist across accounts
  * on a device (a true device preference) must live outside this prefix.
  *
- * Beyond localStorage it also drops the pending-notification-tap record
- * (`#lib/sw/pending-navigation.ts`), which lives in Cache Storage. Same
+ * Beyond localStorage it also drops the record of a notification tap nobody has
+ * opened yet, which the service worker keeps in Cache Storage. Same
  * argument, different store: it names one user's conversation, Cache Storage is
  * scoped to the origin rather than the session, and an unspent record would
  * otherwise be claimable by whoever signs in next on a shared browser.
@@ -24,7 +24,8 @@
  */
 
 import { browser } from '$app/env';
-import { forgetPendingNavigation } from '#lib/sw/pending-navigation.js';
+import { forgetNotificationTap } from '@xiphux/pwa-kit/push/browser';
+import { forgetLegacyNotificationTap } from '#lib/sw/legacy-tap.js';
 
 const PREFIX = 'glyphstream:';
 
@@ -44,5 +45,6 @@ export function clearSessionScopedClientState(): void {
 	}
 	// Fire-and-forget: an async teardown must not hold up the sign-out render,
 	// and the record expires on its own if this never lands.
-	if (typeof caches !== 'undefined') void forgetPendingNavigation(caches);
+	void forgetNotificationTap();
+	void forgetLegacyNotificationTap();
 }

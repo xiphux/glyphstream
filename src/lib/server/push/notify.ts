@@ -36,7 +36,7 @@ import { getUserPreferences } from '../db/queries/user-preferences';
 import { isAppLockActive } from '../auth/app-lock';
 import { isConversationBeingViewed } from './presence';
 import { truncateEllipsis } from '#lib/text.js';
-import { sendPushNotification, type WebPushSubscription } from './web-push';
+import { sendPushNotification } from './web-push';
 import { createLogger } from '../log';
 
 const log = createLogger('push');
@@ -97,7 +97,8 @@ function truncateTitle(title: string): string {
  * has a new assistant message. Fire-and-forget; never throws — the
  * stream recorder calls this in a background promise.
  *
- * Deletes any subscription the push service reports gone (404/410).
+ * Deletes a subscription only when its push service reports it gone. Any other
+ * failure can be ours, such as a wrong VAPID setup, and would hit every device.
  */
 export async function notifyConversationComplete(
 	input: NotifyConversationCompleteInput,
@@ -152,18 +153,20 @@ export async function notifyConversationComplete(
 	const stale: string[] = [];
 	await Promise.allSettled(
 		subs.map(async (sub) => {
-			const webSub: WebPushSubscription = {
-				endpoint: sub.endpoint,
-				keys: { p256dh: sub.p256dh, auth: sub.auth },
-			};
-			const result = await sendPushNotification(webSub, payloadJson);
-			if (!result.ok) {
-				if (result.statusCode === 404 || result.statusCode === 410) {
-					stale.push(sub.endpoint);
-				} else if (result.statusCode !== undefined) {
-					log.warn(`send failed status=${result.statusCode} endpoint=${sub.endpoint}`);
-				}
+			const result = await sendPushNotification(
+				{ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+				payloadJson,
+			);
+			if (!result || result.outcome === 'sent') return;
+			if (result.outcome === 'gone') {
+				stale.push(sub.endpoint);
+				return;
 			}
+			// The host only: the rest of an endpoint is a secret.
+			const host = URL.parse(sub.endpoint)?.host ?? 'invalid endpoint';
+			log.warn(
+				`send failed host=${host} outcome=${result.outcome} status=${result.status ?? 'none'}: ${result.detail}`,
+			);
 		}),
 	);
 

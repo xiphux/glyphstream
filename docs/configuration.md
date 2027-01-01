@@ -813,7 +813,7 @@ own guide:
 | `[code_interpreter]`  | the sandboxed Python runtime                                             | [Code interpreter](code-interpreter.md)               |
 | `[[mcp_servers]]`     | external Model Context Protocol servers                                  | [MCP servers](mcp.md)                                 |
 | `[tools]`             | tool-loop iteration cap                                                  | [MCP servers](mcp.md#deferred-tools-tool-search)      |
-| `[notifications]`     | web push                                                                 | [Push notifications](notifications.md)                |
+| `[notifications]`     | web push, and the push services it accepts                               | [Push notifications](notifications.md)                |
 
 ## `.env` reference
 

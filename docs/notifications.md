@@ -18,8 +18,12 @@ rows only apply when no other device is already showing the response.
 
 The per-device decision lives in `src/lib/sw/arbiter.ts` (pure function,
 unit-tested in `tests/unit/sw-arbiter.test.ts`) and is executed by
-`src/service-worker.ts`; the cross-device decision lives on the server in
+`src/lib/sw/push-content.ts`; the cross-device decision lives on the server in
 `src/lib/server/push/notify.ts`.
+
+**On iPhones and iPads the first two rows also show a silent banner**, without
+a sound or an entry in Notification Center. Apple drops a subscription whose
+pushes repeatedly show nothing, so every push has to show something.
 
 Each behavior is independently togglable in **Settings → Preferences →
 Notifications**.
@@ -160,6 +164,9 @@ vapid_subject = "mailto:admin@example.com"
 - `vapid_subject`: a `mailto:` URL push services may use to contact you
   if your pushes misbehave (rate-limit complaints, key rotation requests).
   An `https://` URL works too.
+- `extra_push_hosts` (optional): push services to accept besides the browsers'
+  own, for a browser that uses a self-hosted one. See
+  [Push services](#push-services).
 
 ### 3. Set the private key in the host environment
 
@@ -168,8 +175,30 @@ vapid_subject = "mailto:admin@example.com"
 VAPID_PRIVATE_KEY=your-private-key-here
 ```
 
-Restart the Node process. On boot the server reads the config and
-initializes `web-push`; the first push triggers VAPID signing.
+Restart the Node process.
+
+The two keys have to be a pair, without padding, quotes or spaces, and the
+subject has to be a plain `mailto:` or `https://` URL. If anything is wrong, the
+app still runs, but push is off and the server logs
+`[push] notifications config invalid` with the reason.
+
+### Push services
+
+A subscription is a URL that the browser hands over and the server later posts
+to. So that nobody can point the server at something else, it accepts only the
+push services of Chrome, Edge, Firefox and Safari, and browsers that use the
+same ones.
+
+If a browser uses another service, such as a self-hosted one, add its host:
+
+```toml
+[notifications]
+# …
+extra_push_hosts = ["push.example.org", "*.push.example.net"]
+```
+
+`*.` stands for any name under that domain. The service has to use `https://` on
+the default port. An internal host is accepted too if you list it.
 
 ### Verifying it's working
 
@@ -185,8 +214,8 @@ initializes `web-push`; the first push triggers VAPID signing.
   finishes. You should get an OS notification.
 
 If you see `Push notifications are not configured on this server` in the
-settings UI, either the `[notifications]` block is missing or the
-private key env var is unset.
+settings UI, the `[notifications]` block is missing or something in it is
+invalid. The server log says which.
 
 ## iOS (iPhone / iPad)
 
@@ -204,8 +233,8 @@ The flow:
 5. Tap the **Enable notifications** switch. iOS prompts for permission.
 6. Grant permission.
 
-The settings UI detects when you're on iOS without a Home Screen install
-and shows a hint instead of an inert switch.
+The settings UI detects when you're on iOS without a Home Screen install,
+on an iPad that asks for desktop sites too, and shows a hint instead of an inert switch.
 
 Deleting the Home Screen app and adding it back later — to pick up a new
 splash screen, say — discards permission and the subscription with it,
@@ -230,11 +259,11 @@ Tapping the same notification while the app is still alive works, because
 the listener is already attached. That difference is what makes the bug
 look intermittent: it tracks how long you left the notification sitting.
 
-The fix is to not depend on the message landing. `notificationclick`
-writes the target to Cache Storage as well, and the root layout claims it
-on mount — after its listener is attached, whenever that turns out to be.
-The record is single-use and expires after five minutes, so a tap whose
-launch never arrived can't yank you into an old thread the next morning.
+The fix is to not depend on the message landing. The worker writes the target
+to Cache Storage as well, and the root layout claims it on mount. The record is
+single-use and expires after five minutes, so a tap whose launch never arrived
+can't yank you into an old thread the next morning. Both halves are in
+[pwa-kit](https://github.com/xiphux/pwa-kit).
 
 ## Privacy
 
@@ -278,12 +307,14 @@ notification toggle is an immediate action.
 Subscriptions are keyed by the push service's `endpoint` URL — one row
 per (user, device). Subscribing on a new device adds a new row;
 subscribing on a device that's already subscribed updates the existing
-row. Pushes fan out to every subscription a user has.
+row. Each sign-in keeps one subscription: a new one replaces its earlier one.
+Pushes fan out to every subscription a user has.
 
-If a push service returns `404 Gone` or `410 Gone` for an endpoint
+If a push service returns `404 Not Found` or `410 Gone` for an endpoint
 (the user revoked permission, uninstalled the PWA, cleared site data,
 etc.), the notify pipeline auto-deletes that row so it doesn't keep
-trying to send to a dead endpoint.
+trying to send to a dead endpoint. No other failure deletes a subscription: it
+is logged with the push service's host, and the next push tries again.
 
 ### "Enable notifications" is per account; delivery is per device
 
@@ -299,9 +330,9 @@ discards the subscription, while the account preference is untouched.
 Adding a second device does the same thing from the other direction.
 
 GlyphStream re-registers a lapsed subscription on load
-(`reconcileSubscription`), but only when permission is still granted —
+(`push.repair()`), but only when permission is still granted —
 healing is never allowed to raise a permission prompt. A re-install
-clears the grant, which is exactly the case reconciliation must skip.
+clears the grant, which is exactly the case the repair must skip.
 So the settings page detects the mismatch instead and replaces the
 `Permission:` readout with a warning plus an **Enable on this device**
 button, which does the subscribing without touching the account
@@ -356,7 +387,7 @@ You're either offline, or the call to `/api/push/config` failed. Reload.
 
 **The master switch says "Push notifications are not configured on this server."**
 The `[notifications]` block is missing from `config.toml`, or
-`vapid_private_env` references an unset env var. Check the server logs
+something in it is invalid, such as an unset key. Check the server logs
 for `[push] notifications config invalid`.
 
 **On iOS, the switch is greyed out and says "Install to your Home Screen first."**
@@ -375,8 +406,8 @@ default: the SW doesn't register in `pnpm dev`. To test the full path
 locally, run `pnpm build && pnpm preview`.
 
 **OS notification appears but tapping it doesn't navigate.**
-The SW's `notificationclick` handler focuses an existing window if one
-exists, else opens a new one at `/chat/{id}`. If the URL doesn't have a
+The service worker focuses an existing window if one exists, else opens a
+new one at `/chat/{id}`. If the URL doesn't have a
 GlyphStream window open, a new tab/PWA window should open. If neither
 happens, check the SW console for errors.
 
@@ -389,25 +420,25 @@ happens, check the SW console for errors.
   fetches this on demand rather than baking the key into the bundle.
 - **Subscription endpoints**: `POST /api/push/subscribe` (upsert),
   `DELETE /api/push/subscribe` (remove). Both auth-gated.
+- **Push and app updates**: [pwa-kit](https://github.com/xiphux/pwa-kit)
+  subscribes, sends, shows and opens; what is specific to GlyphStream is below.
+  `src/lib/push-client.ts` is the page's subscription, `src/lib/push-store.ts`
+  its calls to the two routes above, `src/lib/server/push/web-push.ts` the sender.
 - **Server-side fire**: `notifyConversationComplete()` in
   `src/lib/server/push/notify.ts`. Called from three places — the chat
   relay (`relay.ts:recordAndPersist`), the image path
   (`messages/+server.ts`), and the video relay (`video-relay.ts`).
 - **Client-side fire arbiter**: `pickAction()` in
-  `src/lib/sw/arbiter.ts`, exercised by the SW's `push` event handler.
+  `src/lib/sw/arbiter.ts`, asked by `notificationFor()` in
+  `src/lib/sw/push-content.ts`.
 - **Notification copy**: `src/lib/sw/notification-copy.ts` resolves the
   heading and body from a payload, shared by the SW's
   `showNotification()` and the in-app toast so the two can't disagree
   about what a content-free payload looks like.
-- **Tap → open the thread**: `focusOrOpen()` in `service-worker.ts` posts
-  `navigate_to_conversation` to a live window, and _always_ records the
-  target via `src/lib/sw/pending-navigation.ts` — the worker cannot tell a
-  live window from an iOS-relaunched one with no listener yet, so it cannot
-  make that write conditional. The root layout claims the record on mount
-  (the cold launch) and again from its `navigate_to_conversation` handler
-  (the warm tap, which never remounts); leaving either out strands an armed
-  record for the next page load to act on. See the module header for why
-  neither postMessage nor `openWindow(path)` suffices alone on iOS.
+- **Tap → open the thread**: `tapUrl()` in `src/lib/sw/push-content.ts` names
+  the thread, and the root layout's `onNotificationTap` navigates.
+  `src/lib/sw/legacy-tap.ts` does the same for a service worker of v0.55.0 or
+  earlier, which a device keeps until it takes the update.
 - **Cross-device presence**: `src/lib/server/push/presence.ts` (in-memory
   registry, single-process — mirrors the in-flight registry) fed by
   `POST /api/presence`. The chat page publishes the conversation it is

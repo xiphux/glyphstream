@@ -518,7 +518,8 @@
 # Generate the keypair once with:  npx web-push generate-vapid-keys
 # Put the public key here (plaintext, no secret), the private key in the
 # env var named below (never in this file), and a contact mailto: URL
-# that push services may use if our pushes misbehave.
+# that push services may use if our pushes misbehave. If the keys are not a
+# pair, or anything else here is invalid, push is off and the log says why.
 #
 # Omit the entire [notifications] block to soft-disable push features —
 # the app still boots and toasts still work; only Web Push goes quiet.
@@ -527,6 +528,9 @@
 # vapid_public = "BPI...your-base64url-public-key..."
 # vapid_private_env = "VAPID_PRIVATE_KEY"
 # vapid_subject = "mailto:admin@example.com"
+# # Push services to accept besides those of Chrome, Edge, Firefox and Safari,
+# # such as a self-hosted one. HTTPS on the default port only.
+# extra_push_hosts = ["push.example.org", "*.push.example.net"]
 
 # Optional: server-side Pyodide code interpreter (the `run_python` tool).
 # Pyodide runs in its own child process — one per active conversation, under

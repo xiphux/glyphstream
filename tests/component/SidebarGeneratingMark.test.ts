@@ -57,7 +57,7 @@ vi.mock('$app/navigation', () => ({
 	pushState: vi.fn(),
 	preloadData: vi.fn(async () => ({})),
 }));
-vi.mock('#lib/push-subscribe.js', () => ({ reconcileSubscription: vi.fn(async () => {}) }));
+vi.mock('#lib/push-client.js', () => ({ push: { repair: vi.fn(async () => {}) } }));
 vi.mock('#lib/timezone-sync.js', () => ({ syncTimeZone: vi.fn(async () => {}) }));
 
 vi.stubGlobal('__APP_VERSION__', '9.9.9');

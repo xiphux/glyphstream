@@ -21,7 +21,7 @@
 #
 # What it can't see: npm packages bundled into build/server. Grype finds JS
 # packages by their package.json, and only sharp, pyodide and shiki ship as
-# packages; everything else (web-push, simplewebauthn, the MCP SDK, …) is
+# packages; everything else (pwa-kit, simplewebauthn, the MCP SDK, …) is
 # inlined into server chunks with no metadata left (see CLAUDE.md on
 # `dependencies`). Those are covered through the lockfile instead, by
 # Renovate's osv.dev alerts (`osvVulnerabilityAlerts`, in the shared preset

@@ -58,8 +58,8 @@ export class AppLockGuard {
 			if (this.#check !== check) return;
 			if (res.status === APP_LOCKED_STATUS) {
 				// Carry where the user is HEADED, not where they are. A resume is
-				// often the start of a navigation — a tapped notification posts
-				// `navigate_to_conversation` into this window as it comes forward —
+				// often the start of a navigation — a tapped notification sends this
+				// window to its thread as it comes forward —
 				// and this goto supersedes it. Reading `location` would send the
 				// user to whatever was on screen before the tap (usually the home
 				// page), and after unlocking they'd land there, not on the thread.

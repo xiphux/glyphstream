@@ -60,7 +60,7 @@ vi.mock('$app/navigation', async () => {
 		preloadData: v.fn(async () => ({})),
 	};
 });
-vi.mock('#lib/push-subscribe.js', () => ({ reconcileSubscription: vi.fn(async () => {}) }));
+vi.mock('#lib/push-client.js', () => ({ push: { repair: vi.fn(async () => {}) } }));
 vi.mock('#lib/timezone-sync.js', () => ({ syncTimeZone: vi.fn(async () => {}) }));
 vi.stubGlobal('__APP_VERSION__', '9.9.9');
 const store = new Map<string, string>();

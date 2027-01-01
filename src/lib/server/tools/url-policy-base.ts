@@ -6,9 +6,8 @@
  * The full `url-policy.ts` re-exports everything here AND layers on
  * `assertNotConfiguredBackend`, which uses `loadEndpoints` / `loadSearchConfig`
  * from the SvelteKit-aware endpoints/config module. Callers that want that
- * check should import from `url-policy.ts`; the endpoint client, the code
- * interpreter's network proxy and the push-subscribe route take only the
- * primitives, from here.
+ * check should import from `url-policy.ts`; the endpoint client and the code
+ * interpreter's network proxy take only the primitives, from here.
  */
 
 import dns from 'node:dns';

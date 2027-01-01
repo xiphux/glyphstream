@@ -9,7 +9,7 @@
  * UNIQUE constraint enforces anyway.
  */
 
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, or } from 'drizzle-orm';
 import { generateId } from '../../util/id';
 import { getDb, type Tx } from '../client';
 import { pushSubscriptions } from '../schema';
@@ -35,6 +35,8 @@ interface UpsertInput {
 	p256dh: string;
 	auth: string;
 	userAgent?: string | null;
+	/** An endpoint this one supersedes, as after a VAPID key change. */
+	replaces?: string | null;
 }
 
 /**
@@ -56,6 +58,10 @@ interface UpsertInput {
  * device re-subscribing under a second account gets a clean row) while making
  * the ownership transfer explicit rather than a silent side effect of an
  * UPDATE.
+ *
+ * A session keeps one row, so its others go, along with `replaces`. A browser can
+ * lose a subscription without being able to name it, and its push service may
+ * never report it gone.
  */
 export function upsertPushSubscription(input: UpsertInput): PushSubscriptionRow {
 	const db = getDb();
@@ -70,6 +76,21 @@ export function upsertPushSubscription(input: UpsertInput): PushSubscriptionRow 
 				),
 			)
 			.run();
+		const superseded = or(
+			input.sessionId === null ? undefined : eq(pushSubscriptions.sessionId, input.sessionId),
+			input.replaces ? eq(pushSubscriptions.endpoint, input.replaces) : undefined,
+		);
+		if (superseded) {
+			tx.delete(pushSubscriptions)
+				.where(
+					and(
+						eq(pushSubscriptions.userId, input.userId),
+						ne(pushSubscriptions.endpoint, input.endpoint),
+						superseded,
+					),
+				)
+				.run();
+		}
 		return upsertOwnRow(tx, input, newId, now);
 	});
 }

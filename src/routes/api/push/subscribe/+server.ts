@@ -18,18 +18,16 @@ import {
 	deletePushSubscriptionByEndpoint,
 	upsertPushSubscription,
 } from '#lib/server/db/queries/push-subscriptions.js';
-import { getVapidPublicKey } from '#lib/server/push/web-push.js';
-import {
-	assertHostnameRoutable,
-	assertHttpScheme,
-	UrlPolicyError,
-} from '#lib/server/tools/url-policy-base.js';
+import { getVapidPublicKey, parsePushSubscription } from '#lib/server/push/web-push.js';
 import type { RequestHandler } from './$types';
 
+/** A `SubscriptionJson` with two fields beside it. */
 interface SubscribeBody {
 	endpoint?: unknown;
-	keys?: { p256dh?: unknown; auth?: unknown };
+	keys?: unknown;
 	userAgent?: unknown;
+	/** An endpoint of this user's that the new one supersedes. */
+	replaces?: unknown;
 }
 
 function requireString(v: unknown, field: string): string {
@@ -37,38 +35,6 @@ function requireString(v: unknown, field: string): string {
 		error(400, `Field "${field}" must be a non-empty string`);
 	}
 	return v;
-}
-
-/**
- * Validate that a push endpoint URL is safe to store and later POST to.
- *
- * The endpoint is the URL the browser hands back from
- * `pushManager.subscribe()` — normally something like
- * `https://fcm.googleapis.com/...` or `https://updates.push.services.mozilla.com/...`.
- * Nothing on this code path forces it to be one of those, though: an
- * authenticated client can submit any string, and when notifications fire
- * later, the web-push library will dutifully POST the (potentially
- * sensitive) notification payload to it.
- *
- * Run the same scheme + private-IP check our `fetch_url` tool uses so a
- * malicious or compromised client can't aim the push channel at
- * 169.254.169.254 (AWS metadata), an internal admin endpoint, or a
- * `file:`/`gopher:` URL.
- */
-async function validatePushEndpoint(raw: string): Promise<void> {
-	let url: URL;
-	try {
-		url = new URL(raw);
-	} catch {
-		error(400, 'Push endpoint is not a valid URL');
-	}
-	try {
-		assertHttpScheme(url);
-		await assertHostnameRoutable(url.hostname);
-	} catch (e) {
-		if (e instanceof UrlPolicyError) error(400, e.message);
-		throw e;
-	}
 }
 
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -83,20 +49,18 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
 	const body = await parseJsonBody<SubscribeBody>(request);
 
-	const endpoint = requireString(body.endpoint, 'endpoint');
-	await validatePushEndpoint(endpoint);
-	const keys = body.keys ?? {};
-	const p256dh = requireString(keys.p256dh, 'keys.p256dh');
-	const auth = requireString(keys.auth, 'keys.auth');
+	const parsed = parsePushSubscription(body);
+	if (!parsed.ok) error(400, `Push subscription refused: ${parsed.reason}`);
+	const { endpoint, keys } = parsed.subscription;
 	const userAgent = typeof body.userAgent === 'string' ? body.userAgent : null;
 
 	const row = upsertPushSubscription({
 		userId: locals.user.id,
 		sessionId: locals.sessionId,
 		endpoint,
-		p256dh,
-		auth,
+		...keys,
 		userAgent,
+		replaces: typeof body.replaces === 'string' ? body.replaces : null,
 	});
 	return Response.json({ id: row.id, endpoint: row.endpoint }, { status: 201 });
 };

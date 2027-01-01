@@ -1,3 +1,4 @@
+import type { SendResult } from '@xiphux/pwa-kit/push/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb, closeTestDb, type TestDB } from './_helpers/test-db';
 import { seedUser } from './_helpers/seed';
@@ -5,14 +6,24 @@ import { seedUser } from './_helpers/seed';
 const mocks = vi.hoisted(() => ({
 	testDb: null as unknown as TestDB,
 	sendCalls: [] as Array<{ subscription: unknown; payload: string }>,
-	sendResult: { ok: true },
-	sendResultsByEndpoint: new Map<string, { ok: boolean; statusCode?: number }>(),
+	sendResultsByEndpoint: new Map<string, SendResult>(),
+	warnings: [] as string[],
 }));
 
 vi.mock('#lib/server/push/web-push.js', () => ({
 	sendPushNotification: vi.fn(async (subscription: { endpoint: string }, payload: string) => {
 		mocks.sendCalls.push({ subscription, payload });
-		return mocks.sendResultsByEndpoint.get(subscription.endpoint) ?? mocks.sendResult;
+		return (
+			mocks.sendResultsByEndpoint.get(subscription.endpoint) ?? { outcome: 'sent', status: 201 }
+		);
+	}),
+}));
+vi.mock('#lib/server/log.js', () => ({
+	createLogger: () => ({
+		debug: () => {},
+		info: () => {},
+		warn: (...args: unknown[]) => mocks.warnings.push(args.join(' ')),
+		error: () => {},
 	}),
 }));
 
@@ -28,7 +39,7 @@ import { recordPresence, resetPresence } from '#lib/server/push/presence.js';
 beforeEach(() => {
 	mocks.testDb = createTestDb();
 	mocks.sendCalls = [];
-	mocks.sendResult = { ok: true };
+	mocks.warnings = [];
 	mocks.sendResultsByEndpoint = new Map();
 	resetPresence();
 });
@@ -212,7 +223,7 @@ describe('notifyConversationComplete', () => {
 		setUserPreferences(u.id, { notificationsEnabled: true });
 		upsertPushSubscription({ sessionId: null, userId: u.id, endpoint: 'good', ...SAMPLE_KEYS });
 		upsertPushSubscription({ sessionId: null, userId: u.id, endpoint: 'gone', ...SAMPLE_KEYS });
-		mocks.sendResultsByEndpoint.set('gone', { ok: false, statusCode: 410 });
+		mocks.sendResultsByEndpoint.set('gone', { outcome: 'gone', status: 410 });
 		await notifyConversationComplete(baseInput(u.id));
 		const remaining = listPushSubscriptionsForUser(u.id).map((r) => r.endpoint);
 		expect(remaining).toEqual(['good']);
@@ -222,18 +233,27 @@ describe('notifyConversationComplete', () => {
 		const u = seedUser();
 		setUserPreferences(u.id, { notificationsEnabled: true });
 		upsertPushSubscription({ sessionId: null, userId: u.id, endpoint: 'a', ...SAMPLE_KEYS });
-		mocks.sendResultsByEndpoint.set('a', { ok: false, statusCode: 404 });
+		mocks.sendResultsByEndpoint.set('a', { outcome: 'gone', status: 404 });
 		await notifyConversationComplete(baseInput(u.id));
 		expect(listPushSubscriptionsForUser(u.id)).toHaveLength(0);
 	});
 
-	it('does NOT delete on transient failures (5xx, network)', async () => {
+	it.each<[string, SendResult]>([
+		['the push service is unwell', { outcome: 'retry', status: 503, detail: 'busy' }],
+		['the network failed', { outcome: 'retry', detail: 'ECONNRESET' }],
+		// A wrong VAPID setup answers this for every device at once.
+		['the push is rejected', { outcome: 'rejected', status: 403, detail: 'BadJwtToken' }],
+	])('keeps the subscription when %s, and logs only its host', async (_, result) => {
 		const u = seedUser();
+		const endpoint = 'https://fcm.googleapis.com/fcm/send/device-token';
 		setUserPreferences(u.id, { notificationsEnabled: true });
-		upsertPushSubscription({ sessionId: null, userId: u.id, endpoint: 'a', ...SAMPLE_KEYS });
-		mocks.sendResultsByEndpoint.set('a', { ok: false, statusCode: 503 });
+		upsertPushSubscription({ sessionId: null, userId: u.id, endpoint, ...SAMPLE_KEYS });
+		mocks.sendResultsByEndpoint.set(endpoint, result);
 		await notifyConversationComplete(baseInput(u.id));
 		expect(listPushSubscriptionsForUser(u.id)).toHaveLength(1);
+		expect(mocks.warnings).toHaveLength(1);
+		expect(mocks.warnings[0]).toContain('fcm.googleapis.com');
+		expect(mocks.warnings[0]).not.toContain('device-token');
 	});
 
 	it('suppresses all pushes when a device is actively viewing the conversation', async () => {

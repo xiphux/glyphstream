@@ -6,17 +6,19 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb, closeTestDb, type TestDB } from './_helpers/test-db';
+import { browserKeys } from './_helpers/push-keys';
 import { seedUser } from './_helpers/seed';
 
 const mocks = vi.hoisted(() => ({
 	testDb: null as unknown as TestDB,
 	sent: [] as Array<{ endpoint: string; payload: string }>,
 }));
-vi.mock('#lib/server/push/web-push.js', () => ({
+vi.mock('#lib/server/push/web-push.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/push/web-push.js')>()),
 	getVapidPublicKey: () => 'test-vapid-public-key',
 	sendPushNotification: (sub: { endpoint: string }, payload: string) => {
 		mocks.sent.push({ endpoint: sub.endpoint, payload });
-		return Promise.resolve({ ok: true });
+		return Promise.resolve({ outcome: 'sent', status: 201 });
 	},
 }));
 
@@ -35,8 +37,8 @@ import { resetPresence } from '#lib/server/push/presence.js';
 
 const ORIGIN = 'https://chat.example.test';
 const SESSION_COOKIE = 'glyphstream_session';
-// A public IP literal: passes the endpoint's routability check without DNS.
-const LOST_PHONE = 'https://8.8.8.8/push/lost-phone';
+const LOST_PHONE = 'https://web.push.apple.com/lost-phone';
+const KEYS = browserKeys();
 
 function jarWith(token: string) {
 	const jar = new Map<string, string>([[SESSION_COOKIE, token]]);
@@ -103,7 +105,7 @@ beforeEach(async () => {
 	laptop = createSession(userId, 'laptop').token;
 	const status = await call(subscribe as Handler, phone, {
 		method: 'POST',
-		body: { endpoint: LOST_PHONE, keys: { p256dh: 'p', auth: 'a' } },
+		body: { endpoint: LOST_PHONE, keys: KEYS },
 	});
 	expect(status).toBe(201);
 });
@@ -154,7 +156,7 @@ describe('ending a session ends its push subscription', () => {
 		expect(
 			await call(subscribe as Handler, again, {
 				method: 'POST',
-				body: { endpoint: LOST_PHONE, keys: { p256dh: 'p', auth: 'a' } },
+				body: { endpoint: LOST_PHONE, keys: KEYS },
 			}),
 		).toBe(201);
 		expect(await call(logout as Handler, phone, { method: 'POST' })).toBe(302);

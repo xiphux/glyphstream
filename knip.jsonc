@@ -16,7 +16,7 @@
 	// not dead code.
 	"ignoreExportsUsedInFile": true,
 	// Programs the machine provides, not packages.
-	"ignoreBinaries": ["ffmpeg", "openssl"],
+	"ignoreBinaries": ["ffmpeg"],
 	// Passed to `node --import` with a path from the repository's root, which
 	// knip looks for beside the spec.
 	"ignoreUnresolved": ["./tests/e2e/fixtures/capture-server-errors.mjs"]

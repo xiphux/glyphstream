@@ -464,6 +464,7 @@ vapid_subject = "mailto:admin@example.com"
 			vapidPublic: 'BPI-public-key',
 			vapidPrivate: 'super-secret-private',
 			vapidSubject: 'mailto:admin@example.com',
+			extraPushHosts: [],
 		});
 	});
 
@@ -488,12 +489,29 @@ vapid_subject = "mailto:a@b.co"
 		expect(() => loadNotificationsConfig(path)).toThrow(/MISSING_KEY/);
 	});
 
+	it.each([
+		['["push.example.org", "*.example.net"]', ['push.example.org', '*.example.net']],
+		['"push.example.org"', null],
+		['[1]', null],
+	])('reads extra_push_hosts = %s', (value, expected) => {
+		vi.stubEnv('VAPID_PRIVATE_KEY', 'p');
+		const path = writeConfig(`
+[notifications]
+vapid_public = "x"
+vapid_private_env = "VAPID_PRIVATE_KEY"
+vapid_subject = "mailto:a@b.co"
+extra_push_hosts = ${value}
+`);
+		if (expected) expect(loadNotificationsConfig(path)?.extraPushHosts).toEqual(expected);
+		else expect(() => loadNotificationsConfig(path)).toThrow(/extra_push_hosts/);
+	});
+
 	it('rejects a non-table [notifications] entry', () => {
 		const path = writeConfig(`notifications = "nope"`);
 		expect(() => loadNotificationsConfig(path)).toThrow(ConfigError);
 	});
 
-	it('rejects vapid_subject without mailto: or http(s)://', () => {
+	it('rejects vapid_subject without mailto: or https://', () => {
 		vi.stubEnv('VAPID_PRIVATE_KEY', 'p');
 		const path = writeConfig(`
 [notifications]

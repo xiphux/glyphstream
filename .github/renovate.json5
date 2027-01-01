@@ -83,7 +83,7 @@
 		//
 		// "Test and build" is broader here than its name: by this repository's
 		// convention (CLAUDE.md), everything bundled into build/ is a
-		// devDependency, so svelte, kit, web-push and the MCP SDK update on
+		// devDependency, so svelte, kit, pwa-kit and the MCP SDK update on
 		// Thursday too. `dependencies` holds only what cannot be bundled.
 		{
 			// The svelte family moves as one, as its own group did: the compiler,

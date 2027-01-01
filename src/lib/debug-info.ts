@@ -7,7 +7,7 @@
 // resource URL with `includes`, the route tests a pathname with `startsWith` —
 // so only the literal is shared.
 import { IMMUTABLE_PREFIX } from '#lib/sw/asset-route.js';
-import { askWorkerBuild } from '#lib/sw/ask-build.js';
+import { askWorkerBuild } from '@xiphux/pwa-kit/update';
 import { readColdLaunchProbe, type StatusBarProbe } from '#lib/status-bar-probe.js';
 
 /**
@@ -645,15 +645,11 @@ export async function readDebugSources(version: string): Promise<DebugSources> {
 		viewport: readViewportMetrics(standalone),
 		// Already taken, at mount. Nothing is measured here — see the field.
 		statusBar: readColdLaunchProbe(),
-		// Short deadline, unlike the layout's 1500ms — and the difference is what a
-		// null COSTS at each site, not how likely one is. There, a null flips
-		// shouldPromptForUpdate to "prompt", so waiting buys the difference between
-		// a real update prompt and a spurious one. Here it changes the wording of
-		// one diagnostic row, while the await is the last thing between opening the
-		// panel and seeing it — so a still-waking worker's answer is worth less
-		// than the blank dialog spent waiting for it. A live worker replies in
-		// about a millisecond; this is the tail, not the common case.
-		workerBuild: controller ? await askWorkerBuild(controller, 400) : null,
+		// The last thing between opening the panel and seeing it, and only one
+		// diagnostic row. A live worker replies in about a millisecond.
+		// TODO: wait 400 ms at most once pwa-kit's askWorkerBuild takes a time
+		// limit. Its fixed 1.5 s is for the update prompt, where a wrong null costs more.
+		workerBuild: controller ? await askWorkerBuild(controller) : null,
 	};
 }
 

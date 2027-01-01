@@ -4,15 +4,14 @@
 	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { onNotificationTap } from '@xiphux/pwa-kit/push/browser';
 	import favicon from '#lib/assets/favicon.svg';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import { toast } from '#lib/toast.svelte.js';
 	import { randomUUID } from '#lib/uuid.js';
 	import { streamPresence } from '#lib/stream-presence.svelte.js';
 	import { syncAppBadgeFromWindow } from '#lib/sw/badge.js';
-	import { shouldPromptForUpdate } from '#lib/sw/update-prompt.js';
-	import { askWorkerBuild } from '#lib/sw/ask-build.js';
-	import { askPendingNavigation } from '#lib/sw/pending-navigation.js';
+	import { onLegacyNotificationTap } from '#lib/sw/legacy-tap.js';
 	import { notificationBody, notificationTitle } from '#lib/sw/notification-copy.js';
 	import { syncSurfaceChrome } from '#lib/theme-color.js';
 	import type { ActiveConversationReport, SwClientMessage } from '#lib/types/push.js';
@@ -109,10 +108,7 @@
 	function onAppResumePageShow(e: PageTransitionEvent) {
 		if (!e.persisted) return;
 		onAppResume();
-		checkForUpdate?.();
 	}
-	/** Asks the service worker registration for a new version; set once it registers. */
-	let checkForUpdate: (() => void) | null = null;
 	function onPresencePageHide() {
 		if (reportedConv) postPresence(reportedConv, false);
 	}
@@ -172,31 +168,32 @@
 		void import('#lib/status-bar-probe.js').then((m) => m.captureColdLaunchProbe());
 	});
 
-	// When a new SW is waiting, #lib/sw/register.ts fires onNeedRefresh and
-	// returns an activate() we can call when the user opts in. We surface
-	// the prompt via UpdateBanner rather than silently reloading the page —
-	// silent reloads can yank in-flight streams or unsaved drafts out from
-	// under the user.
+	// A new version is offered in UpdateBanner rather than loaded at once: a
+	// silent reload can yank an in-flight stream or an unsaved draft out from
+	// under the user. Dismissing it leaves the new worker waiting.
 	let updateAvailable = $state(false);
 	let triggerUpdate: (() => void) | null = $state(null);
 
-	/**
-	 * Glue only — the rule itself lives in shouldPromptForUpdate.
-	 *
-	 * Named for the question it answers, not for a version comparison: it is
-	 * also true on a DOWNGRADE, on no waiting worker, and on no answer. Calling
-	 * it "isNewer" would invite someone to make it a `>` and silently break the
-	 * rollback case the rule deliberately covers.
-	 */
-	async function waitingWorkerNeedsPrompt(): Promise<boolean> {
-		const waiting = (await navigator.serviceWorker.getRegistration().catch(() => null))?.waiting;
-		// onNeedRefresh fired, so a worker was waiting a moment ago; if it has
-		// gone by the time we look, prompt rather than guess why.
-		if (!waiting) return true;
-		return shouldPromptForUpdate(__APP_VERSION__, await askWorkerBuild(waiting));
+	/** Registers the service worker, and looks for a new one on every app resume. */
+	async function watchServiceWorker() {
+		// On demand: none of it is needed for the first paint.
+		const { registerWorker, watchForUpdates } = await import('@xiphux/pwa-kit/update');
+		const updates = registerWorker('/service-worker.js', {
+			build: __APP_VERSION__,
+			registration: { scope: '/' },
+			onUpdate: () => {
+				updateAvailable = true;
+			},
+			// Nothing on the page depends on a worker, so a failure just leaves the
+			// app uncached — but it includes a worker that throws as it loads (a
+			// build that stopped forwarding `define`), so say so.
+			onError: (err) => console.warn('Service worker registration failed', err),
+		});
+		watchForUpdates(updates.check);
+		triggerUpdate = updates.activate;
 	}
 
-	onMount(async () => {
+	onMount(() => {
 		// Tell the server this browser is the installed app, so app lock's idle
 		// clock applies to it (the server can't see display-mode). Every launch,
 		// login page included, so the marker's lifetime keeps renewing. See
@@ -213,58 +210,8 @@
 		// rather than clearing it.
 		void syncAppBadgeFromWindow();
 
-		// Register the service worker (production builds only — in dev, Kit
-		// serves the worker as an unbundled module and an installed copy would
-		// cache a dev server's chunks). Dynamic import keeps workbox-window out
-		// of the initial load.
-		if ('serviceWorker' in navigator && import.meta.env.PROD) {
-			const { registerServiceWorker } = await import('#lib/sw/register.js');
-			const activate = registerServiceWorker({
-				onNeedRefresh() {
-					return waitingWorkerNeedsPrompt().then((needsPrompt) => {
-						if (needsPrompt) updateAvailable = true;
-						return needsPrompt;
-					});
-				},
-				onRegistered(registration) {
-					// Registration only checks for a new SW once. After that
-					// the browser re-checks on a full in-scope navigation —
-					// which never happens in an SPA — or its own ~24h timer.
-					// On an iOS standalone PWA the process is suspended in the
-					// background, so neither fires during normal use: the only
-					// update check is a cold launch, i.e. force-quit + reopen.
-					// We add our own.
-					if (!registration) return;
-
-					const check = () => {
-						// Checked on both halves of an app resume — the moment a
-						// waiting version should be detected. A short background
-						// fires visibilitychange; a long iOS suspend restores from
-						// the bfcache with a persisted pageshow only, which
-						// onAppResumePageShow forwards here. update() rejects when
-						// offline — swallow it and retry on the next resume or tick.
-						if (document.visibilityState === 'visible') {
-							registration.update().catch(() => {});
-						}
-					};
-					checkForUpdate = check;
-					document.addEventListener('visibilitychange', check);
-
-					// Belt-and-suspenders for long-lived foreground sessions
-					// (a desktop tab left open all day) where no resume event
-					// fires. Suspended on iOS, so it can't be the only
-					// mechanism — the resume events above carry that case.
-					setInterval(check, 60 * 60 * 1000);
-				},
-			});
-			// activate() hands control to the waiting SW, and the page reloads
-			// once it takes over.
-			triggerUpdate = activate;
-		}
-
 		// SW -> client messages: the push handler posts these when a
-		// thread completes for a user on a different page (toast) or
-		// when an OS notification is clicked (navigate). The SW only
+		// thread completes for a user on a different page. The SW only
 		// posts when the action is *meant* for this client; we don't
 		// need to re-arbitrate here. Registered unconditionally because
 		// in dev there's still a `serviceWorker` object available, even
@@ -309,70 +256,22 @@
 						},
 						duration: 6000,
 					});
-				} else if (data.kind === 'navigate_to_conversation') {
-					void goto(resolve(`chat/${data.conversationId}`));
-					// Reaching this branch proves a listener was attached when the tap
-					// fired, so the cold-launch record the worker also wrote is redundant.
-					// Spend it. Nothing else would: a warm tap navigates without
-					// remounting, so the on-mount claim below never runs for it, and the
-					// record would stay armed for its full lifetime — long enough for the
-					// next unrelated mount (a second tab, a refresh, the update banner's
-					// reload) to claim it and yank the user into an already-read thread.
-					discardPendingNotificationTap();
 				}
 			});
-			// ...and only now, with that listener attached, ask whether a tap
-			// already came and went. On a COLD launch it did: iOS relaunches the
-			// PWA before dispatching notificationclick, so the SW posted
-			// navigate_to_conversation into this window while it was still parsing
-			// its bundle, and nothing was listening yet. The worker also wrote the
-			// target down for exactly this pull. See #lib/sw/pending-navigation.ts.
-			void honourPendingNotificationTap();
+
+			// TODO: pass `includeCurrent: true` once pwa-kit has it (probably 0.2.0).
+			// Until then a tap for the thread already open leaves the mobile drawer
+			// over it, which a navigation would close.
+			const stopTaps = onNotificationTap((url) => void goto(url));
+			onLegacyNotificationTap((path) => void goto(path));
+
+			// Production builds only: in dev, Kit serves the worker as an unbundled
+			// module, and an installed copy would cache a dev server's chunks.
+			if (import.meta.env.PROD) void watchServiceWorker();
+			return stopTaps;
 		}
+		return undefined;
 	});
-
-	/**
-	 * Take the pending tap target from the worker, consuming it. Resolves null
-	 * when there is nothing pending or no worker to ask.
-	 *
-	 * `getRegistration()`, not `ready` — the same choice `#lib/sw/badge.ts`
-	 * documents, and for the same reason: `ready` never settles when no service
-	 * worker is registered (dev builds, where registration is skipped), so it would
-	 * park a promise per page load instead of resolving null and being done.
-	 *
-	 * Named apart from `claimPendingNavigation` in #lib/sw/pending-navigation.ts,
-	 * which is the worker-side Cache Storage read this reaches by message.
-	 */
-	async function takePendingNotificationTap(): Promise<string | null> {
-		const worker = (await navigator.serviceWorker.getRegistration().catch(() => null))?.active;
-		if (!worker) return null;
-		return askPendingNavigation(worker);
-	}
-
-	/**
-	 * Honour a notification tap that landed before this page could listen for it.
-	 *
-	 * Safe to call on every mount, tap or no tap: the worker holds a record only
-	 * when a notification was actually tapped, taking it is single-use, and it
-	 * expires — so an ordinary app open resolves null and does nothing. The
-	 * already-there check then covers the tap that DID reach a listener on this
-	 * same mount, or an `openWindow` on a platform that honours its path: the
-	 * route is already right, so the record is spent without navigating again.
-	 */
-	async function honourPendingNotificationTap(): Promise<void> {
-		const conversationId = await takePendingNotificationTap();
-		if (!conversationId || page.params.id === conversationId) return;
-		await goto(resolve(`chat/${conversationId}`));
-	}
-
-	/**
-	 * Spend the record without acting on it — for the warm tap, which this window
-	 * has already handled via postMessage. Fire-and-forget; failing to clear it
-	 * costs a stray navigation at worst, never the tap itself.
-	 */
-	function discardPendingNotificationTap(): void {
-		void takePendingNotificationTap();
-	}
 
 	function dismissUpdate() {
 		updateAvailable = false;

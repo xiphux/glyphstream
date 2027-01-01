@@ -31,6 +31,7 @@ jobs:
       bundled: >-
         @lucide/svelte @modelcontextprotocol/client @mozilla/readability
         @simplewebauthn/browser @simplewebauthn/server @sveltejs/adapter-node
-        @sveltejs/kit bits-ui drizzle-orm eventsource-parser linkedom markdown-it
-        smol-toml svelte tailwindcss undici web-push workbox-expiration
-        workbox-precaching workbox-routing workbox-strategies workbox-window yaml
+        @sveltejs/kit @xiphux/pwa-kit bits-ui drizzle-orm eventsource-parser
+        linkedom markdown-it smol-toml svelte tailwindcss undici
+        workbox-expiration workbox-precaching workbox-routing workbox-strategies
+        yaml

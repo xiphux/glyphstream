@@ -9,6 +9,26 @@ arrived.
 
 ## Unreleased
 
+### Breaking
+
+- Notifications are now sent only to the push services of Chrome, Edge, Firefox and Safari. If one of your browsers uses another, such as a self-hosted one, add its host to the new `extra_push_hosts` setting under `[notifications]`, or that device stops getting notifications. It has to use HTTPS on the default port.
+- An invalid `[notifications]` section, such as VAPID keys that are not a pair or a space in `vapid_subject`, now turns push off. Check the server log for `notifications config invalid` after upgrading.
+
+### Changed
+
+- iPhones and iPads now show a silent banner when a reply finishes while the app is open. Apple drops a device's notifications after a few that show nothing.
+- Some browsers can now restore lost notifications without the app being opened.
+
+### Fixed
+
+- iPhone and iPad browser tabs are told to install the app for notifications, not that the browser doesn't support them.
+- Re-subscribing a device works after the server's VAPID keys have changed.
+- A notification that can't be read is shown as "New message" instead of nothing.
+
+### Security
+
+- The address of a device's push subscription no longer appears in the server log.
+
 ## v0.55.0
 
 ### Added

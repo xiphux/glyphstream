@@ -286,11 +286,14 @@ function resolveResourceGroups(endpoints: LoadedEndpoint[]): void {
  * - `vapid_subject`: a `mailto:` URL the Web Push spec requires for the
  *   VAPID JWT's `sub` claim. Push services may contact this address if
  *   our pushes misbehave.
+ * - `extra_push_hosts`: push services to accept besides the browsers' own,
+ *   as host names or `*.example.org`. Optional.
  */
 export interface LoadedNotificationsConfig {
 	vapidPublic: string;
 	vapidPrivate: string;
 	vapidSubject: string;
+	extraPushHosts: string[];
 }
 
 export function loadNotificationsConfig(path = configPath()): LoadedNotificationsConfig | null {
@@ -306,9 +309,9 @@ export function loadNotificationsConfig(path = configPath()): LoadedNotification
 	const vapidPublic = requireString(block.vapid_public, 'vapid_public', at);
 	const vapidSubject = requireString(block.vapid_subject, 'vapid_subject', at);
 
-	if (!/^mailto:.+@.+$/.test(vapidSubject) && !/^https?:\/\//.test(vapidSubject)) {
+	if (!/^mailto:.+@.+$/.test(vapidSubject) && !/^https:\/\//.test(vapidSubject)) {
 		throw new ConfigError(
-			`${at}: vapid_subject "${vapidSubject}" must be a mailto: or http(s):// URL`,
+			`${at}: vapid_subject "${vapidSubject}" must be a mailto: or https:// URL`,
 		);
 	}
 
@@ -321,7 +324,15 @@ export function loadNotificationsConfig(path = configPath()): LoadedNotification
 		);
 	}
 
-	return { vapidPublic, vapidPrivate: envValue, vapidSubject };
+	const extraPushHosts: unknown = block.extra_push_hosts ?? [];
+	if (
+		!Array.isArray(extraPushHosts) ||
+		!extraPushHosts.every((host): host is string => typeof host === 'string')
+	) {
+		throw new ConfigError(`${at}: extra_push_hosts must be an array of host names`);
+	}
+
+	return { vapidPublic, vapidPrivate: envValue, vapidSubject, extraPushHosts };
 }
 
 export interface LoadedTaskModelConfig {

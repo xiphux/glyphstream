@@ -40,8 +40,8 @@
  * How long the deferred paths wait before acknowledging.
  *
  * The pending-navigation check only means anything once the navigation has
- * actually started. On Chromium it has by then: the SW queues
- * `navigate_to_conversation` before `focus()` flips visibility, so `navigating`
+ * actually started. On Chromium it has by then: the SW posts
+ * the tap before `focus()` flips visibility, so `navigating`
  * is set by the time we look. On an iOS standalone PWA the OS foregrounds the
  * app and `notificationclick` may not have posted yet — checking inline would
  * see no pending navigation and acknowledge whichever thread the window

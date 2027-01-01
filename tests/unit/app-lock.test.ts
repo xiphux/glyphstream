@@ -28,7 +28,7 @@ vi.mock('#lib/server/env.js', async (importOriginal) => ({
 vi.mock('#lib/server/push/web-push.js', () => ({
 	sendPushNotification: vi.fn(async (_sub: unknown, payload: string) => {
 		mocks.sendCalls.push(payload);
-		return { ok: true };
+		return { outcome: 'sent', status: 201 };
 	}),
 }));
 // The WebAuthn signature itself is covered by the passkey tests; here the

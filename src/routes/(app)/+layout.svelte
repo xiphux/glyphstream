@@ -7,7 +7,7 @@
 	import { onMount, untrack } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import { ModelCatalogue, setModelCatalogue } from '#lib/model-catalogue.svelte.js';
-	import { reconcileSubscription } from '#lib/push-subscribe.js';
+	import { push } from '#lib/push-client.js';
 	import { syncTimeZone } from '#lib/timezone-sync.js';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
@@ -63,11 +63,11 @@
 	// Heal a lapsed push subscription on load. The settings toggle is the only
 	// thing that *creates* a subscription, so once the OS/push service drops it
 	// (iOS eviction, PWA re-add, a server-side 404/410 prune) it stays dead while
-	// the pref still reads "on" — notifications silently stop. Reconciling here,
+	// the pref still reads "on" — notifications silently stop. Repairing here,
 	// on every cold app load, re-registers it. No-op (and no permission prompt)
 	// unless the user has opted in and already granted permission.
 	onMount(() => {
-		void reconcileSubscription(data.prefs?.notificationsEnabled ?? false);
+		void push.repair(data.prefs?.notificationsEnabled ?? false);
 		// The server can't know the user's timezone, and a self-hosted box is often
 		// in a different one (a VPS abroad, or the owner travelling). Without this
 		// the model is told the SERVER's date, which can be the wrong day. No-ops

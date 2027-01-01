@@ -54,7 +54,7 @@ vi.mock('$app/navigation', () => ({
 	preloadData: vi.fn(async () => ({})),
 }));
 // Both fire network work from the layout's onMount and neither is under test.
-vi.mock('#lib/push-subscribe.js', () => ({ reconcileSubscription: vi.fn(async () => {}) }));
+vi.mock('#lib/push-client.js', () => ({ push: { repair: vi.fn(async () => {}) } }));
 vi.mock('#lib/timezone-sync.js', () => ({ syncTimeZone: vi.fn(async () => {}) }));
 vi.mock('#lib/stream-probe.js', () => ({ checkStreamCompression: vi.fn(async () => {}) }));
 

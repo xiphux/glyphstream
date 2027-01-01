@@ -1,19 +1,13 @@
 /**
- * The Web Push transport, for real: `sendPushNotification` driving the actual
- * `web-push` package against a local HTTPS push-service stub.
+ * The Web Push transport, for real: `sendPushNotification` driving pwa-kit
+ * with only the network replaced. push-notify.test.ts mocks this module.
  *
- * push-notify.test.ts mocks this module, so web-push itself never ran in CI.
- * It's a 3.x dep whose minors auto-merge, and what it does is all protocol: a
- * change to the payload encryption (RFC 8291), the VAPID JWT (RFC 8292), or how
- * an HTTP failure surfaces as `statusCode` would merge green. The first two
- * break every notification silently — the push service accepts the request and
- * the browser discards what it can't decrypt or verify. The third breaks
- * pruning: notify.ts deletes a subscription only on a 404/410 statusCode.
- *
- * So the stub decrypts the body with the subscriber's private key and verifies
- * the JWT signature with the VAPID public key, both independently of web-push.
+ * A change to the payload encryption (RFC 8291) or the VAPID JWT (RFC 8292)
+ * would break every notification silently: the push service accepts the request
+ * and the browser discards what it can't decrypt. So the stub decrypts the body
+ * with the subscriber's private key and verifies the JWT with the VAPID public
+ * key, both independently of pwa-kit.
  */
-import { execFileSync } from 'node:child_process';
 import {
 	createECDH,
 	createHmac,
@@ -22,39 +16,34 @@ import {
 	randomBytes,
 	verify,
 } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer, globalAgent, type Server } from 'node:https';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { generateVAPIDKeys } from 'web-push';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { generateVapidKeys } from '@xiphux/pwa-kit/push/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LoadedNotificationsConfig } from '#lib/server/endpoints/config.js';
 
-const vapid = generateVAPIDKeys();
+const vapid = generateVapidKeys();
 
+const mocks = vi.hoisted(() => ({
+	config: null as LoadedNotificationsConfig | null,
+	warnings: [] as string[],
+}));
 vi.mock('#lib/server/endpoints/config.js', () => ({
-	loadNotificationsConfig: () => ({
-		vapidPublic: vapid.publicKey,
-		vapidPrivate: vapid.privateKey,
-		vapidSubject: 'mailto:push-test@example.com',
-	}),
+	loadNotificationsConfig: () => mocks.config,
+}));
+vi.mock('#lib/server/log.js', () => ({
+	createLogger: () => ({ warn: (...args: unknown[]) => mocks.warnings.push(args.join(' ')) }),
 }));
 
-import { _resetWebPushForTest, sendPushNotification } from '#lib/server/push/web-push.js';
+import {
+	getVapidPublicKey,
+	parsePushSubscription,
+	sendPushNotification,
+} from '#lib/server/push/web-push.js';
+import { resetConfigCachesForTests } from '#lib/server/util/config-cache.js';
 
-interface Received {
-	method: string;
-	url: string;
-	headers: Record<string, string | string[] | undefined>;
-	body: Buffer;
-}
+const ORIGIN = 'https://fcm.googleapis.com';
 
-let certDir = '';
-let server: Server;
-let origin = '';
-let nextStatus = 201;
-let received: Received[] = [];
-let previousCa: unknown;
+let received: Array<{ url: string; init: RequestInit }> = [];
+let answer: () => Promise<Response>;
 
 // The subscriber (browser) side: a P-256 key pair and a 16-byte auth secret.
 const ua = createECDH('prime256v1');
@@ -63,7 +52,7 @@ const authSecret = randomBytes(16);
 
 function subscription(path = '/push/sub-1') {
 	return {
-		endpoint: `${origin}${path}`,
+		endpoint: `${ORIGIN}${path}`,
 		keys: { p256dh: ua.getPublicKey('base64url'), auth: authSecret.toString('base64url') },
 	};
 }
@@ -126,119 +115,100 @@ function verifyVapid(header: string): Record<string, unknown> {
 	return JSON.parse(Buffer.from(p, 'base64url').toString()) as Record<string, unknown>;
 }
 
-beforeAll(async () => {
-	// A throwaway self-signed cert for 127.0.0.1, generated per run — nothing
-	// key-shaped is checked in. web-push only speaks https.
-	certDir = mkdtempSync(join(tmpdir(), 'web-push-test-'));
-	execFileSync(
-		'openssl',
-		[
-			'req',
-			'-x509',
-			'-newkey',
-			'ec',
-			'-pkeyopt',
-			'ec_paramgen_curve:prime256v1',
-			'-nodes',
-			'-days',
-			'1',
-			'-subj',
-			'/CN=127.0.0.1',
-			'-addext',
-			'subjectAltName=IP:127.0.0.1',
-			'-keyout',
-			join(certDir, 'key.pem'),
-			'-out',
-			join(certDir, 'cert.pem'),
-		],
-		{ stdio: 'ignore' },
-	);
-	const cert = readFileSync(join(certDir, 'cert.pem'));
-
-	server = createServer({ key: readFileSync(join(certDir, 'key.pem')), cert }, (req, res) => {
-		const chunks: Buffer[] = [];
-		req.on('data', (c: Buffer) => chunks.push(c));
-		req.on('end', () => {
-			received.push({
-				method: req.method ?? '',
-				url: req.url ?? '',
-				headers: req.headers,
-				body: Buffer.concat(chunks),
-			});
-			res.writeHead(nextStatus).end();
-		});
-	});
-	await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-	origin = `https://127.0.0.1:${(server.address() as AddressInfo).port}`;
-
-	// web-push passes no agent, so its https.request uses the global agent.
-	// Trust the stub's cert there (and only for this file's worker).
-	previousCa = globalAgent.options.ca;
-	globalAgent.options.ca = cert;
-});
-
-afterAll(async () => {
-	globalAgent.options.ca = previousCa as typeof globalAgent.options.ca;
-	await new Promise<void>((r) => (server ? server.close(() => r()) : r()));
-	if (certDir) rmSync(certDir, { recursive: true, force: true });
-});
-
 beforeEach(() => {
-	_resetWebPushForTest();
+	resetConfigCachesForTests();
+	mocks.config = {
+		vapidPublic: vapid.publicKey,
+		vapidPrivate: vapid.privateKey,
+		vapidSubject: 'mailto:push-test@example.com',
+		extraPushHosts: [],
+	};
+	mocks.warnings = [];
 	received = [];
-	nextStatus = 201;
+	answer = async () => new Response(null, { status: 201 });
+	vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+		received.push({ url, init });
+		return answer();
+	});
 });
+afterEach(() => vi.unstubAllGlobals());
 
-describe('sendPushNotification (real web-push)', () => {
+describe('sendPushNotification (real pwa-kit)', () => {
 	it('delivers a payload the subscriber can decrypt, signed with the VAPID key', async () => {
 		const payload = JSON.stringify({ title: 'Reply ready', conversationId: 'c1' });
-		await expect(sendPushNotification(subscription(), payload)).resolves.toEqual({ ok: true });
+		await expect(sendPushNotification(subscription(), payload)).resolves.toEqual({
+			outcome: 'sent',
+			status: 201,
+		});
 
 		expect(received).toHaveLength(1);
-		const [req] = received;
-		expect(req.method).toBe('POST');
-		expect(req.url).toBe('/push/sub-1');
+		const [{ url, init }] = received;
+		const headers = new Headers(init.headers);
+		const body = Buffer.from(init.body as Uint8Array);
+		expect(init.method).toBe('POST');
+		expect(url).toBe(`${ORIGIN}/push/sub-1`);
 		// High urgency, or an idle iPhone holds the push back for hours; a TTL in
 		// hours, so a held push is late rather than dropped.
-		expect(req.headers.urgency).toBe('high');
-		expect(req.headers.ttl).toBe(String(4 * 60 * 60));
-		expect(req.headers['content-encoding']).toBe('aes128gcm');
-		expect(req.body.includes(Buffer.from('Reply ready'))).toBe(false);
-		expect(decryptAes128gcm(req.body)).toBe(payload);
+		expect(headers.get('urgency')).toBe('high');
+		expect(headers.get('ttl')).toBe(String(4 * 60 * 60));
+		expect(headers.get('content-encoding')).toBe('aes128gcm');
+		expect(body.includes(Buffer.from('Reply ready'))).toBe(false);
+		expect(decryptAes128gcm(body)).toBe(payload);
 
-		const claims = verifyVapid(String(req.headers.authorization));
-		expect(claims.aud).toBe(origin);
+		const claims = verifyVapid(String(headers.get('authorization')));
+		expect(claims.aud).toBe(ORIGIN);
 		expect(claims.sub).toBe('mailto:push-test@example.com');
 		expect(Number(claims.exp)).toBeGreaterThan(Date.now() / 1000);
 	});
 
-	it.each([410, 404])('reports a %i as a gone subscription (statusCode)', async (status) => {
-		nextStatus = status;
-		await expect(sendPushNotification(subscription(), 'x')).resolves.toEqual({
-			ok: false,
-			statusCode: status,
+	it.each([
+		[404, 'gone'],
+		[410, 'gone'],
+		[403, 'rejected'],
+		[503, 'retry'],
+	])('reports a %i as %s', async (status, outcome) => {
+		answer = async () => new Response(null, { status });
+		await expect(sendPushNotification(subscription(), 'x')).resolves.toMatchObject({
+			outcome,
+			status,
 		});
 	});
 
-	it('reports a transient push-service failure with its status', async () => {
-		nextStatus = 503;
-		await expect(sendPushNotification(subscription(), 'x')).resolves.toEqual({
-			ok: false,
-			statusCode: 503,
-		});
+	it('never throws on a network failure', async () => {
+		answer = () => Promise.reject(new TypeError('fetch failed'));
+		const result = await sendPushNotification(subscription(), 'x');
+		expect(result?.outcome).toBe('retry');
+	});
+});
+
+describe('config', () => {
+	it('accepts an operator’s own push service, for storing and for sending', async () => {
+		const own = { ...subscription(), endpoint: 'https://push.example.org/device' };
+		expect(parsePushSubscription(own)).toEqual({ ok: false, reason: 'unknown-push-service' });
+		expect((await sendPushNotification(own, 'x'))?.outcome).toBe('rejected');
+		expect(received).toHaveLength(0);
+
+		mocks.config!.extraPushHosts = ['push.example.org'];
+		resetConfigCachesForTests();
+		expect(parsePushSubscription(own).ok).toBe(true);
+		expect((await sendPushNotification(own, 'x'))?.outcome).toBe('sent');
 	});
 
-	it('never throws on a network failure, and reports no statusCode', async () => {
-		const closed = createServer();
-		await new Promise<void>((r) => closed.listen(0, '127.0.0.1', r));
-		const port = (closed.address() as AddressInfo).port;
-		await new Promise<void>((r) => closed.close(() => r()));
+	it.each<[string, Partial<LoadedNotificationsConfig>]>([
+		['a key that is not one', { vapidPublic: 'nonsense' }],
+		['keys that are not a pair', { vapidPrivate: generateVapidKeys().privateKey }],
+		['a URL as an extra host', { extraPushHosts: ['https://push.example.org'] }],
+	])('only disables push, with one warning, for %s', async (_, change) => {
+		Object.assign(mocks.config!, change);
+		expect(getVapidPublicKey()).toBeNull();
+		await expect(sendPushNotification(subscription(), 'x')).resolves.toBeNull();
+		expect(mocks.warnings).toHaveLength(1);
+		expect(mocks.warnings[0]).not.toContain(vapid.privateKey);
+	});
 
-		const res = await sendPushNotification(
-			{ ...subscription(), endpoint: `https://127.0.0.1:${port}/push/x` },
-			'x',
-		);
-		expect(res.ok).toBe(false);
-		expect(res.statusCode).toBeUndefined();
+	it('is silent when push is not configured', () => {
+		mocks.config = null;
+		expect(getVapidPublicKey()).toBeNull();
+		expect(mocks.warnings).toEqual([]);
 	});
 });

@@ -1,14 +1,14 @@
 /**
  * Shared payload types for the notify pipeline. Used by:
  *  - src/lib/server/push/notify.ts — builds the payload, JSON-encodes it,
- *    hands it to web-push.
- *  - src/service-worker.ts — receives the push, decodes JSON, decides
- *    whether to silent/toast/show OS notification.
+ *    hands it to the sender.
+ *  - src/lib/sw/push-content.ts — decides in the service worker whether to
+ *    silent/toast/show OS notification.
  *  - src/routes/+layout.svelte — receives the SW's postMessage and
  *    surfaces a toast.
  *
  * Lives under client-safe `src/lib/types/` so the SW and Svelte files
- * can import without pulling in server-only modules (web-push, drizzle).
+ * can import without pulling in server-only modules (drizzle).
  */
 
 import type { ModelKind } from './api';
@@ -59,7 +59,6 @@ export interface NotifyPushPayload {
 /** Messages the SW posts to controlled clients. */
 export type SwClientMessage =
 	| { kind: 'message_complete_toast'; payload: NotifyPushPayload }
-	| { kind: 'navigate_to_conversation'; conversationId: string }
 	/** Sent while arbitrating a push. Carries a MessagePort (in the
 	 *  event's `ports`) the client replies on with an
 	 *  ActiveConversationReport. */

@@ -11,6 +11,7 @@ import {
 	deletePushSubscriptionByEndpoint,
 	deletePushSubscriptionsByEndpoints,
 } from '#lib/server/db/queries/push-subscriptions.js';
+import { createSession, validateSessionToken } from '#lib/server/auth/session.js';
 import { users } from '#lib/server/db/schema.js';
 
 beforeEach(() => {
@@ -93,6 +94,57 @@ describe('upsertPushSubscription', () => {
 		expect(second.id).toBe(first.id);
 		expect(second.createdAt).toBe(first.createdAt);
 		expect(second.p256dh).toBe('rotated');
+	});
+});
+
+describe('one subscription per session', () => {
+	const at = (name: string) => `https://web.push.apple.com/${name}`;
+	const signIn = (userId: string) =>
+		validateSessionToken(createSession(userId, 'device').token)!.sessionId;
+	const endpoints = (userId: string) =>
+		listPushSubscriptionsForUser(userId)
+			.map((r) => r.endpoint)
+			.sort();
+
+	it("replaces the session's earlier subscription and leaves other sessions alone", () => {
+		const u = seedUser();
+		const phone = signIn(u.id);
+		const laptop = signIn(u.id);
+		for (const [sessionId, name] of [
+			[laptop, 'laptop'],
+			[phone, 'phone-1'],
+			[phone, 'phone-2'],
+		] as const) {
+			upsertPushSubscription({ ...SAMPLE, userId: u.id, sessionId, endpoint: at(name) });
+		}
+		expect(endpoints(u.id)).toEqual([at('laptop'), at('phone-2')]);
+	});
+
+	it('removes the endpoint it replaces from an earlier session', () => {
+		const u = seedUser();
+		upsertPushSubscription({ ...SAMPLE, userId: u.id, sessionId: null, endpoint: at('old') });
+		upsertPushSubscription({
+			...SAMPLE,
+			userId: u.id,
+			sessionId: signIn(u.id),
+			endpoint: at('new'),
+			replaces: at('old'),
+		});
+		expect(endpoints(u.id)).toEqual([at('new')]);
+	});
+
+	it("never removes another user's subscription through `replaces`", () => {
+		const victim = seedUser();
+		const u = seedUser();
+		upsertPushSubscription({ ...SAMPLE, userId: victim.id, sessionId: null, endpoint: at('v') });
+		upsertPushSubscription({
+			...SAMPLE,
+			userId: u.id,
+			sessionId: null,
+			endpoint: at('mine'),
+			replaces: at('v'),
+		});
+		expect(endpoints(victim.id)).toEqual([at('v')]);
 	});
 });
 

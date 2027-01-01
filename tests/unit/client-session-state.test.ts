@@ -50,6 +50,22 @@ describe('clearSessionScopedClientState', () => {
 		expect(localStorage.getItem('unprefixed')).toBe('keep');
 	});
 
+	it('drops an unopened notification tap, from the current worker and from an old one', async () => {
+		const names = new Set(['pwa-kit-tap:http://localhost/', 'glyphstream-pending-nav', 'other']);
+		vi.stubGlobal('caches', {
+			keys: async () => [...names],
+			delete: async (name: string) => names.delete(name),
+		});
+		Object.defineProperty(navigator, 'serviceWorker', {
+			configurable: true,
+			value: { getRegistration: async () => ({ scope: 'http://localhost/' }) },
+		});
+
+		clearSessionScopedClientState();
+
+		await vi.waitFor(() => expect([...names]).toEqual(['other']));
+	});
+
 	it('is a no-op when there is nothing to clear', () => {
 		expect(() => clearSessionScopedClientState()).not.toThrow();
 		expect(localStorage.length).toBe(0);

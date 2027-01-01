@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { deviceNotificationGap, type DeviceNotificationGap } from '#lib/push-subscribe.js';
+import { deviceNotificationGap, type DeviceNotificationGap } from '#lib/push-client.js';
 
 // Baseline: opted in and genuinely receiving on this device. Each test
 // overrides one axis, so the matrix reads as "what changes when X differs
-// from healthy" (same shape as push-reconcile.test.ts).
+// from healthy".
 const HEALTHY = {
 	enabled: true,
 	blocked: false,
@@ -25,14 +25,14 @@ describe('deviceNotificationGap', () => {
 		// resets permission to `default` and drops the subscription, but
 		// `notificationsEnabled` is a per-user row and survives untouched — so the
 		// checkbox renders checked on a device that receives nothing.
-		// `reconcileSubscription` can't heal it: it skips on permission !==
+		// `push.repair()` can't heal it: it stops on permission !==
 		// 'granted' precisely so loading a page never surfaces a prompt.
 		expect(gap({ permission: 'default', hasLiveSubscription: false })).toBe('needs-permission');
 	});
 
 	it('needs-subscription: permission granted but no live subscription', () => {
-		// Reconciliation ran and failed (push service refused, key rotated
-		// mid-flight). Distinct from needs-permission because the fix is a
+		// The repair ran and failed (push service refused, server
+		// unreachable). Distinct from needs-permission because the fix is a
 		// re-subscribe, not a prompt.
 		expect(gap({ hasLiveSubscription: false })).toBe('needs-subscription');
 	});

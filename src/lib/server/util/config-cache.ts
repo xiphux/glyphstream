@@ -17,10 +17,7 @@
  *
  * Configuration only. Runtime state — endpoint gates, worker pools, in-flight
  * registries — keeps its own reset, because clearing it mid-test means
- * something different. One config cache stays outside: `push/web-push.ts`,
- * whose setup also configures the web-push library (`setVapidDetails`), a side
- * effect that forgetting the value wouldn't undo. It keeps
- * `_resetWebPushForTest`.
+ * something different.
  */
 
 export interface ConfigCache<T> {

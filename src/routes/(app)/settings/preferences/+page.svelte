@@ -12,18 +12,9 @@
 		UserPreferences,
 	} from '#lib/types/api.js';
 	import { syncSurfaceChrome } from '#lib/theme-color.js';
-	import {
-		deviceNotificationGap,
-		getPermissionState,
-		hasLiveDeviceSubscription,
-		isIosBeforeInstall,
-		isPushSupported,
-		loadPushConfig,
-		reconcileSubscription,
-		subscribe as subscribeToPush,
-		type SubscribeResult,
-		unsubscribe as unsubscribeFromPush,
-	} from '#lib/push-subscribe.js';
+	import { pushSupport, type SubscribeFailure } from '@xiphux/pwa-kit/push/browser';
+	import { deviceNotificationGap, push } from '#lib/push-client.js';
+	import { fetchPushConfig } from '#lib/push-store.js';
 
 	let {
 		data,
@@ -269,20 +260,12 @@
 	let pushSupported = $state(false);
 	let iosBeforeInstall = $state(false);
 	let permissionState = $state<NotificationPermission>('default');
-	let vapidPublicKey = $state<string | null>(null);
 	let serverConfigured = $state<boolean | null>(null); // null = loading
 	let notifBusy = $state(false);
 	let notifError = $state<string | null>(null);
 	// null = still probing. Gates the gap banner so it can't flash on mount
 	// before we know whether this device actually holds a subscription.
 	let deviceSubscribed = $state<boolean | null>(null);
-	// Bumped by every handler that changes this device's subscription. The mount
-	// probe reads the browser asynchronously, so without this a probe that
-	// started before a subscribe can land after it and overwrite the fresh
-	// `true` with its stale `false` — raising "subscription has lapsed" directly
-	// on top of a successful enable, until the next reload.
-	let deviceProbeGeneration = 0;
-
 	const masterDisabled = $derived(
 		notifBusy ||
 			!pushSupported ||
@@ -292,10 +275,10 @@
 	);
 
 	const masterDisabledReason = $derived(
-		!pushSupported
-			? 'This browser does not support Web Push.'
-			: iosBeforeInstall
-				? 'Install GlyphStream to your Home Screen first — iOS only delivers push to installed PWAs.'
+		iosBeforeInstall
+			? 'Install GlyphStream to your Home Screen first — iOS only delivers push to installed PWAs.'
+			: !pushSupported
+				? 'This browser does not support Web Push.'
 				: permissionState === 'denied'
 					? 'Notifications are blocked in browser settings. Enable them in your browser to turn this on.'
 					: serverConfigured === false
@@ -321,62 +304,48 @@
 				}),
 	);
 
-	onMount(async () => {
-		pushSupported = isPushSupported();
-		iosBeforeInstall = isIosBeforeInstall();
-		permissionState = getPermissionState();
-		// Snapshot before the first await: the master toggle is live during the
-		// config fetch (masterDisabled reads serverConfigured === false, and it is
-		// null while loading), so a subscribe started in that window would bump
-		// the counter before we read it and the stale probe would sail through
-		// the equality check it exists to fail.
-		const generation = deviceProbeGeneration;
-		if (pushSupported) {
-			const cfg = await loadPushConfig();
-			serverConfigured = cfg?.enabled ?? false;
-			vapidPublicKey = cfg?.vapidPublicKey ?? null;
-			// Reconcile before probing, so a heal in flight can't read as "not
-			// subscribed" and raise a banner for a gap about to close on its own.
-			// This does NOT suppress the layout's own unawaited reconcile, which
-			// still runs concurrently on a cold load — it only guarantees that
-			// *some* heal has finished before we probe, which is what the probe
-			// needs. The overlap is benign for register-existing and subscribe-new,
-			// which are idempotent; a concurrent `resubscribe` (rotated key) is a
-			// teardown-then-create, so a probe landing inside its window can read
-			// null and raise the banner on a device about to be fine. That needs a
-			// key rotation on a cold load, and the next load clears it. No-op (and no
-			// prompt) unless opted in and already granted. Also the only heal on a
-			// client-side nav here, where layout onMount never runs.
-			await reconcileSubscription(notificationsEnabled, cfg);
-			const probed = cfg?.vapidPublicKey
-				? await hasLiveDeviceSubscription(cfg.vapidPublicKey)
-				: false;
-			// Discard the probe if a handler has since written a fresher value — but
-			// not if it left none. toggleMaster bumps the generation before its
-			// first await and then has three exits that write nothing
-			// (!vapidPublicKey, a failed subscribe, and the catch, which fires from
-			// unsubscribe()'s unguarded getSubscription()). All three mutate no
-			// subscription, so `probed` is still accurate; without the null arm
-			// they'd pin deviceSubscribed at null for the life of the page, and a
-			// null pins deviceGap to 'none' — suppressing the banner and the button
-			// that fixes it on a device that genuinely can't receive.
-			if (generation === deviceProbeGeneration || deviceSubscribed === null) {
-				deviceSubscribed = probed;
-			}
-		} else {
+	onMount(() => {
+		const support = pushSupport();
+		pushSupported = support === 'supported';
+		iosBeforeInstall = support === 'install-first';
+		if (!pushSupported) {
 			serverConfigured = false;
 			deviceSubscribed = false;
+			return;
 		}
+		permissionState = Notification.permission;
+		// A server that can't be asked can't take a subscription either.
+		void fetchPushConfig()
+			.catch(() => null)
+			.then((config) => {
+				serverConfigured = config?.enabled ?? false;
+			});
+		// Repair before asking, so that a gap about to close on its own raises no
+		// banner. The layout's repair doesn't run when this page is reached from
+		// within the app. Both are queued here, ahead of any click: the answer is
+		// therefore written before a handler's fresher one, never over it.
+		void push.repair(notificationsEnabled);
+		void push.status().then(({ subscribed }) => {
+			deviceSubscribed = subscribed;
+		});
 	});
 
-	function subscribeErrorMessage(reason: (SubscribeResult & { ok: false })['reason']): string {
-		return reason === 'permission_denied'
-			? 'Permission denied.'
-			: reason === 'unsupported'
-				? 'This browser does not support push notifications.'
-				: reason === 'no_registration'
-					? 'Service worker not active yet. Reload and try again.'
-					: 'Could not register the subscription with the server.';
+	function subscribeErrorMessage(reason: SubscribeFailure): string {
+		switch (reason) {
+			case 'denied':
+			case 'dismissed':
+				return 'Permission denied.';
+			case 'unsupported':
+				return 'This browser does not support push notifications.';
+			case 'not-configured':
+				return 'Server configuration missing — try reloading.';
+			case 'no-worker':
+				return 'Service worker not active yet. Reload and try again.';
+			case 'refused':
+				return 'The browser could not subscribe to its push service. Try again.';
+			case 'not-saved':
+				return 'Could not register the subscription with the server.';
+		}
 	}
 
 	/** The saved prefs, or null when the save failed for any reason, network included. */
@@ -399,28 +368,23 @@
 		notifBusy = true;
 		notifError = null;
 		try {
-			deviceProbeGeneration++;
 			if (next) {
-				if (!vapidPublicKey) {
-					notifError = 'Server configuration missing — try reloading.';
-					return;
-				}
-				const result = await subscribeToPush(vapidPublicKey);
+				const result = await push.subscribe();
 				if (!result.ok) {
 					notifError = subscribeErrorMessage(result.reason);
-					permissionState = getPermissionState();
+					permissionState = Notification.permission;
 					return;
 				}
-				deviceSubscribed = await hasLiveDeviceSubscription(vapidPublicKey);
+				deviceSubscribed = true;
 				const saved = await patchPrefs({ notificationsEnabled: true });
 				if (!saved) {
 					notifError = 'Subscription saved on this device but server update failed.';
 					return;
 				}
 				notificationsEnabled = true;
-				permissionState = getPermissionState();
+				permissionState = Notification.permission;
 			} else {
-				await unsubscribeFromPush();
+				await push.unsubscribe();
 				deviceSubscribed = false;
 				const saved = await patchPrefs({ notificationsEnabled: false });
 				if (!saved) {
@@ -446,28 +410,14 @@
 		if (notifBusy) return;
 		notifBusy = true;
 		notifError = null;
-		deviceProbeGeneration++;
 		try {
-			if (!vapidPublicKey) {
-				notifError = 'Server configuration missing — try reloading.';
-				return;
-			}
-			const result = await subscribeToPush(vapidPublicKey);
-			permissionState = getPermissionState();
+			const result = await push.subscribe();
+			permissionState = Notification.permission;
 			if (!result.ok) {
 				notifError = subscribeErrorMessage(result.reason);
 				return;
 			}
-			// Re-probe rather than trusting `ok`. `subscribe()` returns a
-			// key-mismatched subscription as-is (it only re-POSTs what
-			// getSubscription hands back), while the probe counts one as absent —
-			// so on the rotated-key path an assumed `true` would clear the banner
-			// and affirmatively claim "this device is subscribed" while nothing
-			// was fixed. The probe is local (no network), so this costs nothing.
-			deviceSubscribed = await hasLiveDeviceSubscription(vapidPublicKey);
-			if (!deviceSubscribed) {
-				notifError = 'Subscribed, but this device still has no usable subscription. Try again.';
-			}
+			deviceSubscribed = true;
 		} catch (e) {
 			notifError = e instanceof Error ? e.message : String(e);
 		} finally {

@@ -127,7 +127,9 @@ export const CONFIG_SECTIONS: Readonly<Record<string, { array?: true; keys: read
 		},
 		// Also accepted as the legacy bare root scalar `task_model = "…"`.
 		task_model: { keys: ['model', 'private'] },
-		notifications: { keys: ['vapid_public', 'vapid_private_env', 'vapid_subject'] },
+		notifications: {
+			keys: ['vapid_public', 'vapid_private_env', 'vapid_subject', 'extra_push_hosts'],
+		},
 		image_enhancement: { keys: ['model', 'max_tokens', 'temperature', 'style_instructions'] },
 		memory_model: {
 			keys: [
