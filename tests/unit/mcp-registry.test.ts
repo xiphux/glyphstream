@@ -30,7 +30,7 @@ vi.mock('#lib/server/mcp/client.js', async (importOriginal) => ({
 	connectMcpServer: (...args: unknown[]) => mocks.connectImpl(...args),
 }));
 
-import { ERA_PROBE_TIMEOUT_MS, MAX_CONNECT_ATTEMPTS } from '#lib/server/mcp/client.js';
+import { eraProbeTimeoutMs, MAX_CONNECT_ATTEMPTS, MAX_ERA_PROBES } from '#lib/server/mcp/client.js';
 import { ProtocolError, SdkError, SdkErrorCode, SdkHttpError } from '@modelcontextprotocol/client';
 
 import {
@@ -361,30 +361,30 @@ describe('healthyBootstrapBudgetMs', () => {
 		...over,
 	});
 
-	it('allows one timeout per handshake attempt, plus one for listTools and the era probe', async () => {
+	it('allows one timeout per handshake attempt, plus one for listTools and the era probes', async () => {
 		mocks.servers = [server({ id: 'a', timeoutSeconds: 30 })];
 		mocks.connectImpl.mockResolvedValue(fakeConnection([]));
 		await initializeMcpServers();
-		expect(healthyBootstrapBudgetMs()).toBe(100_000);
+		expect(healthyBootstrapBudgetMs()).toBe(110_000);
 		// Pinned to the real constants, not to what they currently work out
 		// to. connectMcpServer's retry count and this budget have to move
 		// together — the budget going short is silent, and shows up much later
 		// as /api/mcp/ready giving up on bootstraps that were never unhealthy.
 		expect(healthyBootstrapBudgetMs()).toBe(
-			30 * (MAX_CONNECT_ATTEMPTS + 1) * 1000 + ERA_PROBE_TIMEOUT_MS,
+			30 * (MAX_CONNECT_ATTEMPTS + 1) * 1000 + eraProbeTimeoutMs(30_000) * MAX_ERA_PROBES,
 		);
 	});
 
 	it('tracks an operator-raised timeout rather than the default', async () => {
 		// The case a hardcoded 30s cap gets wrong: this bootstrap is healthy for
-		// up to 190s, and giving up at 30s would report `ready: false` for it.
+		// up to 200s, and giving up at 30s would report `ready: false` for it.
 		mocks.servers = [
 			server({ id: 'a', timeoutSeconds: 30 }),
 			server({ id: 'b', timeoutSeconds: 60 }),
 		];
 		mocks.connectImpl.mockResolvedValue(fakeConnection([]));
 		await initializeMcpServers();
-		expect(healthyBootstrapBudgetMs()).toBe(190_000);
+		expect(healthyBootstrapBudgetMs()).toBe(200_000);
 	});
 
 	it('ignores per-user servers, which bootstrap never connects', async () => {
@@ -396,7 +396,7 @@ describe('healthyBootstrapBudgetMs', () => {
 		];
 		mocks.connectImpl.mockResolvedValue(fakeConnection([]));
 		await initializeMcpServers();
-		expect(healthyBootstrapBudgetMs()).toBe(40_000);
+		expect(healthyBootstrapBudgetMs()).toBe(50_000);
 	});
 
 	it('is zero with no global servers — nothing to connect, nothing to wait for', async () => {

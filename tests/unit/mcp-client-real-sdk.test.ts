@@ -33,7 +33,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {
@@ -105,8 +105,10 @@ interface Harness {
 const harnesses: Harness[] = [];
 const connections: McpConnection[] = [];
 
-/** `onProbe` answers the era probe in place of the SDK server. */
-async function startHttpServer(onProbe?: (res: ServerResponse) => void): Promise<Harness> {
+/** `answers` replies to the JSON-RPC methods it names in place of the SDK server. */
+async function startHttpServer(
+	answers: Record<string, (res: ServerResponse) => void> = {},
+): Promise<Harness> {
 	const transports = new Map<string, StreamableHTTPServerTransport>();
 	const requests: Harness['requests'] = [];
 	let failures: { count: number; status: number; body: unknown } | null = null;
@@ -131,8 +133,9 @@ async function startHttpServer(onProbe?: (res: ServerResponse) => void): Promise
 			const isInitialize = rpc === 'initialize';
 			const isProbe = rpc === 'server/discover';
 
-			if (isProbe && onProbe) {
-				onProbe(res);
+			const answer = rpc === undefined ? undefined : answers[rpc];
+			if (answer) {
+				answer(res);
 				return;
 			}
 
@@ -201,8 +204,11 @@ function httpCfg(url: string, overrides: Partial<LoadedHttpMcpServer> = {}): Loa
 	};
 }
 
-async function connect(cfg: LoadedHttpMcpServer | LoadedStdioMcpServer): Promise<McpConnection> {
-	const conn = await connectMcpServer(cfg, TIMEOUT_MS);
+async function connect(
+	cfg: LoadedHttpMcpServer | LoadedStdioMcpServer,
+	timeoutMs = TIMEOUT_MS,
+): Promise<McpConnection> {
+	const conn = await connectMcpServer(cfg, timeoutMs);
 	connections.push(conn);
 	return conn;
 }
@@ -323,20 +329,26 @@ describe('connectMcpServer over Streamable HTTP (real SDK server)', () => {
 	});
 
 	it('connects to a legacy server that answers the era probe with a 500', async () => {
-		const h = await startHttpServer((res) => res.writeHead(500).end());
+		const h = await startHttpServer({ 'server/discover': (res) => res.writeHead(500).end() });
 		const conn = await connect(httpCfg(h.url));
 		expect((await conn.listTools()).length).toBe(4);
 	});
 
 	it('connects to a legacy server that drops the connection on the era probe', async () => {
-		const h = await startHttpServer((res) => res.destroy());
+		const h = await startHttpServer({ 'server/discover': (res) => res.destroy() });
 		const conn = await connect(httpCfg(h.url));
 		expect((await conn.listTools()).length).toBe(4);
 	});
 
 	it('connects to a legacy server whose gateway refuses the era probe with a 403', async () => {
-		const h = await startHttpServer((res) => res.writeHead(403).end());
+		const h = await startHttpServer({ 'server/discover': (res) => res.writeHead(403).end() });
 		const conn = await connect(httpCfg(h.url));
+		expect((await conn.listTools()).length).toBe(4);
+	});
+
+	it('connects to a legacy server that never answers the era probe', async () => {
+		const h = await startHttpServer({ 'server/discover': () => {} });
+		const conn = await connect(httpCfg(h.url), 300);
 		expect((await conn.listTools()).length).toBe(4);
 	});
 
@@ -463,19 +475,50 @@ describe('connectMcpServer over stdio (real SDK server subprocess)', () => {
 		expect(res).toEqual({ content: [{ type: 'text', text: 'stdio:yo' }], isError: false });
 	});
 
-	it('probes a legacy server once, then respawns it without the extra process', async () => {
-		const dir = await mkdtemp(join(tmpdir(), 'mcp-spawns-'));
-		const spawnLog = join(dir, 'log');
-		const cfg = { ...stdioCfg(), id: 'spawn-count', env: { MCP_FIXTURE_SPAWN_LOG: spawnLog } };
+	describe('era detection', () => {
+		const modernScript = fileURLToPath(
+			new URL('./_fixtures/mcp-stdio-modern-server.mjs', import.meta.url),
+		);
+		let dir: string;
+		let spawnLog: string;
+
+		beforeEach(async () => {
+			dir = await mkdtemp(join(tmpdir(), 'mcp-spawns-'));
+			spawnLog = join(dir, 'log');
+		});
+		afterEach(() => rm(dir, { recursive: true }));
+
+		/** The id also keys the client's memory of legacy servers, so each test needs its own. */
+		const cfg = (id: string, env: Record<string, string> = {}): LoadedStdioMcpServer => ({
+			...stdioCfg(),
+			id,
+			env: { MCP_FIXTURE_SPAWN_LOG: spawnLog, ...env },
+		});
 		const spawns = async () => (await readFile(spawnLog, 'utf8')).trim().split('\n').length;
-		try {
-			await connect(cfg);
+
+		it('probes a legacy server once, then respawns it without the extra process', async () => {
+			await connect(cfg('legacy'));
 			expect(await spawns()).toBe(2);
-			await connect(cfg);
+			await connect(cfg('legacy'));
 			expect(await spawns()).toBe(3);
-		} finally {
-			await rm(dir, { recursive: true });
-		}
+		});
+
+		it('connects to a legacy server that never answers the probe', async () => {
+			const conn = await connect(cfg('silent', { MCP_FIXTURE_IGNORE_PROBE: '1' }), 1500);
+			expect((await conn.listTools()).map((t) => t.name)).toEqual(['echo']);
+		});
+
+		it('connects to a modern server too slow to answer the first probe', async () => {
+			const slow = { ...cfg('slow', { MCP_FIXTURE_SLOW_FIRST_START: '1' }), args: [modernScript] };
+			const conn = await connect(slow, 1500);
+			expect((await conn.listTools()).map((t) => t.name)).toEqual(['modern_echo']);
+		});
+
+		it('connects to a server upgraded from legacy to modern since it was last seen', async () => {
+			await connect(cfg('upgraded'));
+			const conn = await connect({ ...cfg('upgraded'), args: [modernScript] });
+			expect((await conn.listTools()).map((t) => t.name)).toEqual(['modern_echo']);
+		});
 	});
 
 	it('fires onClose when the connection closes', async () => {

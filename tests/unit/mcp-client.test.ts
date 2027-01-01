@@ -32,7 +32,8 @@ vi.mock('@modelcontextprotocol/client', () => {
 			mocks.transportInstances.push(this);
 		}
 	}
-	return { Client, StreamableHTTPClientTransport };
+	class ProtocolError extends Error {}
+	return { Client, ProtocolError, StreamableHTTPClientTransport };
 });
 
 vi.mock('@modelcontextprotocol/client/stdio', () => {

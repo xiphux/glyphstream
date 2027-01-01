@@ -2,8 +2,9 @@ import { ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/cli
 import { loadMcpServers, type LoadedMcpServer, type McpAuthMode } from './config';
 import {
 	connectMcpServer,
-	ERA_PROBE_TIMEOUT_MS,
+	eraProbeTimeoutMs,
 	MAX_CONNECT_ATTEMPTS,
+	MAX_ERA_PROBES,
 	type McpConnection,
 	type McpToolDescriptor,
 	type McpCallResult,
@@ -153,13 +154,13 @@ export function getMcpServerTools(serverId: string): McpToolDescriptor[] {
  * ceiling is the slowest single server's — and one server spends its own
  * `timeout_seconds` on each of `MAX_CONNECT_ATTEMPTS` handshake rolls (the
  * session-lost retry, the Fastmail case client.ts describes), plus one more
- * for the `listTools` call `doConnect` bounds by the same budget, plus the one
- * protocol-era probe that precedes the first handshake. The terms are
- * referenced, not hardcoded: the attempt count and probe limit are imported so
- * a change there can't silently leave this short, and the `+ 1` is doConnect's
- * own `withTimeout`, right below in this file.
+ * for the `listTools` call `doConnect` bounds by the same budget, plus the
+ * protocol-era probes. The terms are referenced, not hardcoded: the attempt and
+ * probe counts and the probe limit are imported so a change there can't
+ * silently leave this short, and the `+ 1` is doConnect's own `withTimeout`,
+ * right below in this file.
  *
- * The retry is http-only, so a stdio-only deployment is priced roughly 1.5x
+ * The second probe is stdio-only, so an HTTP-only deployment is priced a little
  * longer than it can actually need — deliberately. Erring long only means
  * waiting a little past a hang; erring short means declaring a healthy
  * bootstrap failed, which is the mistake this function exists to avoid.
@@ -177,8 +178,8 @@ export function healthyBootstrapBudgetMs(): number {
 	for (const cfg of serverConfigs.values()) {
 		if (cfg.auth === 'global') slowestSeconds = Math.max(slowestSeconds, cfg.timeoutSeconds);
 	}
-	if (slowestSeconds === 0) return 0;
-	return slowestSeconds * (MAX_CONNECT_ATTEMPTS + 1) * 1000 + ERA_PROBE_TIMEOUT_MS;
+	const slowestMs = slowestSeconds * 1000;
+	return slowestMs * (MAX_CONNECT_ATTEMPTS + 1) + eraProbeTimeoutMs(slowestMs) * MAX_ERA_PROBES;
 }
 
 /** Server ids of all GLOBAL servers — the boot tool-registration set. */

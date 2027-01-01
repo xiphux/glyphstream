@@ -1,4 +1,4 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { Client, ProtocolError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import type { LoadedMcpServer } from './config';
 
@@ -50,8 +50,8 @@ export interface McpConnection {
  * For Streamable HTTP transports this re-rolls the handshake on a "Session
  * not found" response, up to MAX_CONNECT_ATTEMPTS times in total. That
  * constant is load-bearing beyond this function: each attempt carries the
- * full `connectTimeoutMs` (the first also ERA_PROBE_TIMEOUT_MS), so it sets
- * how long a healthy connect can take, and healthyBootstrapBudgetMs in
+ * full `connectTimeoutMs` (plus the era probe's, see MAX_ERA_PROBES), so it
+ * sets how long a healthy connect can take, and healthyBootstrapBudgetMs in
  * registry.ts prices the readiness wait off it. Changing it changes that
  * budget. Per the MCP spec, the client is meant to discard a stale session ID
  * and re-initialize when it sees this; the SDK doesn't do that automatically.
@@ -65,12 +65,18 @@ export interface McpConnection {
  */
 export const MAX_CONNECT_ATTEMPTS = 2;
 
+/** The most era probes one connect can make: a stdio server may need a second. */
+export const MAX_ERA_PROBES = 2;
+
 /**
  * How long a server gets to answer the era probe, on top of `connectTimeoutMs`.
- * Long enough for a cold `npx` start; a legacy stdio server that ignores
- * unknown requests costs all of it, once per process lifetime.
+ * Never longer than that, so an operator's short timeout stays short. A legacy
+ * stdio server that ignores unknown requests costs all of it, on the first
+ * connect only.
  */
-export const ERA_PROBE_TIMEOUT_MS = 10_000;
+export function eraProbeTimeoutMs(connectTimeoutMs: number): number {
+	return Math.min(10_000, connectTimeoutMs);
+}
 
 /**
  * Ids of the stdio servers last seen to be legacy. Probing a stdio server
@@ -107,24 +113,28 @@ export async function connectMcpServer(
  * dropped connection, a 401 or 403), since a legacy server or a gateway in
  * front of it may react that way to a request it doesn't know. If the server
  * is really down or the token is bad, the handshake reports it.
+ *
+ * The opposite mistake happens on stdio: a modern server still starting when
+ * the probe gives up (a first `npx` install), or upgraded since it was last
+ * seen, is taken for a legacy one and refuses the handshake. It gets one more
+ * probe.
  */
 async function openProbingEra(
 	cfg: LoadedMcpServer,
 	connectTimeoutMs: number,
 ): Promise<McpConnection> {
-	if (legacyStdioServers.has(cfg.id)) {
-		try {
-			return await openMcpConnection(cfg, connectTimeoutMs, 'legacy');
-		} catch (err) {
-			legacyStdioServers.delete(cfg.id);
-			throw err;
-		}
-	}
+	const knownLegacy = legacyStdioServers.has(cfg.id);
 	try {
-		return await openMcpConnection(cfg, connectTimeoutMs, 'auto');
+		return await openMcpConnection(cfg, connectTimeoutMs, knownLegacy ? 'legacy' : 'auto');
 	} catch (err) {
-		if (!isInconclusiveProbeError(err)) throw err;
-		return await openMcpConnection(cfg, connectTimeoutMs, 'legacy');
+		legacyStdioServers.delete(cfg.id);
+		if (isInconclusiveProbeError(err)) {
+			return await openMcpConnection(cfg, connectTimeoutMs, 'legacy');
+		}
+		if (cfg.transport === 'stdio' && err instanceof ProtocolError) {
+			return await openMcpConnection(cfg, connectTimeoutMs, 'auto');
+		}
+		throw err;
 	}
 }
 
@@ -175,7 +185,7 @@ async function openMcpConnection(
 	connectTimeoutMs: number,
 	era: 'auto' | 'legacy',
 ): Promise<McpConnection> {
-	const probeTimeoutMs = era === 'auto' ? ERA_PROBE_TIMEOUT_MS : 0;
+	const probeTimeoutMs = era === 'auto' ? eraProbeTimeoutMs(connectTimeoutMs) : 0;
 	const client = new Client(
 		// __APP_VERSION__ is baked from package.json at build time (see
 		// vite.config.ts). Keeps the MCP initialize handshake's

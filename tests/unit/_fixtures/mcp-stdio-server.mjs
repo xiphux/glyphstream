@@ -3,6 +3,7 @@
  * `Server`, for tests/unit/mcp-client-real-sdk.test.ts. Spawned as a subprocess
  * by the client under test, exactly as a configured stdio server would be.
  * Appends a line to $MCP_FIXTURE_SPAWN_LOG, if set, each time it starts.
+ * With $MCP_FIXTURE_IGNORE_PROBE, never answers the protocol-era probe.
  */
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
@@ -34,4 +35,12 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
 	return { content: [{ type: 'text', text: `stdio:${String(req.params.arguments?.text)}` }] };
 });
 
-await server.connect(new StdioServerTransport());
+const transport = new StdioServerTransport();
+await server.connect(transport);
+
+if (process.env.MCP_FIXTURE_IGNORE_PROBE) {
+	const deliver = transport.onmessage;
+	transport.onmessage = (message, extra) => {
+		if (message.method !== 'server/discover') deliver?.(message, extra);
+	};
+}
