@@ -9,6 +9,8 @@ arrived.
 
 ## Unreleased
 
+## v0.56.0
+
 ### Breaking
 
 - Notifications are now sent only to the push services of Chrome, Edge, Firefox and Safari. If one of your browsers uses another, such as a self-hosted one, add its host to the new `extra_push_hosts` setting under `[notifications]`, or that device stops getting notifications. It has to use HTTPS on the default port.
