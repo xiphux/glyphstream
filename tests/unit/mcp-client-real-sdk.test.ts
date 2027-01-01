@@ -352,6 +352,22 @@ describe('connectMcpServer over Streamable HTTP (real SDK server)', () => {
 		expect((await conn.listTools()).length).toBe(4);
 	});
 
+	it.each(['notifications/initialized', 'initialize'])(
+		'gives up on a server that hangs on %s',
+		async (method) => {
+			const h = await startHttpServer({ [method]: () => {} });
+			const started = Date.now();
+			await expect(connect(httpCfg(h.url), 300)).rejects.toThrow(/timed out/);
+			expect(Date.now() - started).toBeLessThan(3000);
+		},
+	);
+
+	it('holds the tool listing to the connect timeout', async () => {
+		const h = await startHttpServer({ 'tools/list': () => {} });
+		const conn = await connect(httpCfg(h.url), 300);
+		await expect(conn.listTools()).rejects.toThrow(/timed out/);
+	});
+
 	it('reports a rejected token as the 401 it is', async () => {
 		const http = createServer((_req, res) => res.writeHead(401).end());
 		await new Promise<void>((r) => http.listen(0, '127.0.0.1', r));

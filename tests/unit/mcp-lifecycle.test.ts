@@ -29,6 +29,7 @@ vi.mock('#lib/server/mcp/client.js', async (importOriginal) => ({
 	connectMcpServer: (...args: unknown[]) => mocks.connectImpl(...args),
 }));
 
+import { SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import {
 	initializeMcpServers,
 	callMcpTool,
@@ -156,7 +157,7 @@ describe('reconnect on call failure', () => {
 	it('retries exactly once on a transport-drop error', async () => {
 		mocks.servers = [stdioServer(900)];
 		const conn1 = fakeConnection();
-		conn1.callTool.mockRejectedValueOnce(new Error('transport closed'));
+		conn1.callTool.mockRejectedValueOnce(new SdkError(SdkErrorCode.NotConnected, 'Not connected'));
 		const conn2 = fakeConnection();
 		mocks.connectImpl.mockResolvedValueOnce(conn1).mockResolvedValueOnce(conn2);
 		await initializeMcpServers();
@@ -173,7 +174,7 @@ describe('reconnect on call failure', () => {
 	it('surfaces the second failure if the reconnect also fails', async () => {
 		mocks.servers = [stdioServer(900)];
 		const conn1 = fakeConnection();
-		conn1.callTool.mockRejectedValue(new Error('transport closed'));
+		conn1.callTool.mockRejectedValue(new SdkError(SdkErrorCode.NotConnected, 'Not connected'));
 		mocks.connectImpl
 			.mockResolvedValueOnce(conn1)
 			.mockRejectedValueOnce(new Error('respawn failed'));

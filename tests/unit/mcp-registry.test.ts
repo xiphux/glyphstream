@@ -302,41 +302,47 @@ describe('callMcpTool retry narrowing', () => {
 		expect(mocks.connectImpl).toHaveBeenCalledTimes(1);
 	});
 
-	it('retries callTool once on a plain transport Error, using a fresh connection', async () => {
+	const refused = new TypeError('fetch failed', {
+		cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+	});
+	const reset = new TypeError('terminated', {
+		cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }),
+	});
+	const httpError = (status: number, message: string) =>
+		new SdkHttpError(SdkErrorCode.ClientHttpNotImplemented, message, { status });
+
+	it.each([
+		['a refused connection', refused, 2],
+		['a 404 for a lost session', httpError(404, 'Session not found'), 2],
+		['a 400 for a lost session', httpError(400, 'Bad Request: No valid session ID provided'), 2],
+		['a reply that was cut off', reset, 1],
+		['any other 400', httpError(400, 'Bad arguments'), 1],
+		['a tool error about sessions', new ProtocolError(-32603, 'Session not found'), 1],
+	])('after %s, connects only as often as is safe', async (_name, err, connects) => {
 		const sid = 'test-server';
 		mocks.servers = [
 			{
 				id: sid,
 				displayName: 'Test Server',
-				transport: 'stdio',
+				transport: 'http',
 				auth: 'global',
-				command: 'x',
-				args: [],
-				env: {},
+				url: 'https://example.com/mcp',
+				apiKey: null,
 				timeoutSeconds: 30,
-				idleTimeoutSeconds: 900,
+				idleTimeoutSeconds: 0,
 			},
 		];
-		const conn1 = fakeConnection(['my_tool']);
-		const conn2 = fakeConnection(['my_tool']);
-		conn1.callTool.mockRejectedValue(new Error('Not connected'));
-		conn2.callTool.mockResolvedValue({ content: [{ type: 'text', text: 'ok' }], isError: false });
-
-		let callOrder = 0;
-		mocks.connectImpl.mockImplementation(async () => {
-			callOrder++;
-			return callOrder === 1 ? conn1 : conn2;
-		});
-
+		const first = fakeConnection(['my_tool']);
+		first.callTool.mockRejectedValue(err);
+		const second = fakeConnection(['my_tool']);
+		mocks.connectImpl.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
 		await initializeMcpServers();
 
-		const signal = new AbortController().signal;
-		const result = await callMcpTool(sid, 'user1', 'my_tool', {}, signal);
+		const call = callMcpTool(sid, 'user1', 'my_tool', {}, new AbortController().signal);
+		if (connects === 2) await expect(call).resolves.toMatchObject({ isError: false });
+		else await expect(call).rejects.toBe(err);
 
-		expect(result).toEqual({ content: [{ type: 'text', text: 'ok' }], isError: false });
-		expect(conn1.callTool).toHaveBeenCalledTimes(1);
-		expect(conn2.callTool).toHaveBeenCalledTimes(1);
-		expect(mocks.connectImpl).toHaveBeenCalledTimes(2);
+		expect(mocks.connectImpl).toHaveBeenCalledTimes(connects);
 	});
 });
 

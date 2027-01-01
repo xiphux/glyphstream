@@ -1,5 +1,6 @@
 import { Client, ProtocolError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
+import { withTimeout } from '../util/with-timeout';
 import type { LoadedMcpServer } from './config';
 
 export interface McpToolDescriptor {
@@ -214,19 +215,17 @@ async function openMcpConnection(
 					...(cfg.postOnly ? { fetch: postOnlyFetch } : {}),
 				});
 
-	const ac = new AbortController();
-	// The SDK ignores the signal during the probe, which has its own timeout.
-	const timer = setTimeout(
-		() => ac.abort(new Error('MCP connect timed out')),
-		probeTimeoutMs + connectTimeoutMs,
-	);
 	try {
-		await client.connect(transport, { signal: ac.signal });
+		// Bounded here because the SDK's own timeout covers neither the probe nor
+		// the handshake's closing notification.
+		await withTimeout(
+			client.connect(transport, { timeout: connectTimeoutMs }),
+			probeTimeoutMs + connectTimeoutMs,
+			'MCP connect',
+		);
 	} catch (err) {
 		await transport.close().catch(() => {});
 		throw err;
-	} finally {
-		clearTimeout(timer);
 	}
 
 	if (cfg.transport === 'stdio' && client.getProtocolEra() === 'legacy') {
@@ -251,7 +250,7 @@ async function openMcpConnection(
 
 	return {
 		async listTools(): Promise<McpToolDescriptor[]> {
-			const res = await client.listTools();
+			const res = await client.listTools(undefined, { timeout: connectTimeoutMs });
 			return res.tools.map((t) => ({
 				name: t.name,
 				description: t.description ?? '',

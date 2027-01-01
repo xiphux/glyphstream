@@ -16,6 +16,9 @@ arrived.
 ### Fixed
 
 - MCP servers that list their tools over several pages now offer all of them, not just the first page.
+- An MCP tool could run twice when the connection dropped while the server was replying.
+- A remote MCP server that restarted no longer fails every call until someone reconnects it by hand.
+- An MCP server's `timeout_seconds` now covers all of connecting and listing tools: values above 60 take effect, and a server that stops answering partway can't hold up chat for longer.
 
 ## v0.54.4
 

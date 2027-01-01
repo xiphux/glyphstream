@@ -1,4 +1,4 @@
-import { ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
+import { SdkError, SdkErrorCode, SdkHttpError } from '@modelcontextprotocol/client';
 import { loadMcpServers, type LoadedMcpServer, type McpAuthMode } from './config';
 import {
 	connectMcpServer,
@@ -11,6 +11,7 @@ import {
 } from './client';
 import { getMcpCredential } from '../db/queries/mcp-credentials';
 import { createLogger } from '../log';
+import { withTimeout } from '../util/with-timeout';
 
 const log = createLogger('mcp');
 
@@ -409,12 +410,8 @@ export async function getUserServerStates(
 /**
  * Per-call entry point used by MCP-bridge tools' execute(). For per-user
  * servers it resolves the caller's credential + connection; for global servers
- * `userId` is ignored. Retries exactly once on transport-send failures that
- * prove the request never reached the server (e.g. "Not connected", network
- * errors). Does NOT retry on protocol-level errors like timeouts,
- * connection-closed-after-send, or JSON-RPC errors — those may have executed
- * on the server and retrying could cause double-execution of side-effecting
- * tools.
+ * `userId` is ignored. Retries exactly once, on a fresh connection, and only
+ * when the failure proves the tool never ran; see provesToolNeverRan.
  */
 export async function callMcpTool(
 	serverId: string,
@@ -437,7 +434,7 @@ export async function callMcpTool(
 	} catch (err) {
 		if (signal.aborted) throw err;
 
-		if (mayHaveReachedServer(err)) {
+		if (!provesToolNeverRan(err)) {
 			throw err;
 		}
 
@@ -449,17 +446,39 @@ export async function callMcpTool(
 	}
 }
 
+/** Node and undici codes for a connection that was never established. */
+const NEVER_CONNECTED_CODES = new Set([
+	'ECONNREFUSED',
+	'ENOTFOUND',
+	'EAI_AGAIN',
+	'EHOSTUNREACH',
+	'ENETUNREACH',
+	'UND_ERR_CONNECT_TIMEOUT',
+]);
+
 /**
- * Whether a failed call may have been processed by the server, in which case
- * it must not be retried. A missed retry on a genuine transport drop is
- * recoverable (the model re-calls); a double execution of a side-effecting
- * tool is not. So every error the SDK classifies counts as reached (JSON-RPC
- * errors, timeouts, connections closed after the send, HTTP error statuses),
- * except the one it raises for having no connection to send on.
+ * Whether a failed call is safe to send again. A missed retry is recoverable
+ * (the model re-calls); a double execution of a side-effecting tool is not. So
+ * anything ambiguous counts as having run: a timeout, a JSON-RPC error, an HTTP
+ * error status, and also a raw network error, which `fetch` raises alike for a
+ * request that never left and for a reply that was cut off.
  */
-function mayHaveReachedServer(err: unknown): boolean {
-	if (err instanceof SdkError) return err.code !== SdkErrorCode.NotConnected;
-	return err instanceof ProtocolError;
+function provesToolNeverRan(err: unknown): boolean {
+	if (isSessionRejection(err)) return true;
+	if (err instanceof SdkError) return err.code === SdkErrorCode.NotConnected;
+	const cause = err instanceof Error ? (err.cause as { code?: unknown } | undefined) : undefined;
+	return typeof cause?.code === 'string' && NEVER_CONNECTED_CODES.has(cause.code);
+}
+
+/**
+ * Whether the server turned the request away for its session, as one that
+ * restarted does. The spec's answer is a 404; many servers built on the v1 SDK's
+ * examples send a 400 that says so instead. Only an HTTP status counts: a
+ * tool's own error may talk about sessions too.
+ */
+function isSessionRejection(err: unknown): boolean {
+	if (!(err instanceof SdkHttpError)) return false;
+	return err.status === 404 || (err.status === 400 && /session|not initialized/i.test(err.message));
 }
 
 /**
@@ -636,22 +655,6 @@ async function doConnect(
 		}
 		return { serverId, userId, state: 'failed', cfg, error: msg };
 	}
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-	return new Promise<T>((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
-		promise.then(
-			(v) => {
-				clearTimeout(timer);
-				resolve(v);
-			},
-			(e: unknown) => {
-				clearTimeout(timer);
-				reject(e instanceof Error ? e : new Error(String(e)));
-			},
-		);
-	});
 }
 
 /** Whether a connection should be idle-reaped: stdio (expensive subprocess)
