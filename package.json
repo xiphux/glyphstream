@@ -38,7 +38,7 @@
 		"*": "biome format --write --no-errors-on-unmatched --files-ignore-unknown=true"
 	},
 	"dependencies": {
-		"@opentelemetry/api": "~1.9.1",
+		"@opentelemetry/api": "~1.10.0",
 		"@shikijs/langs": "^4.4.3",
 		"@shikijs/themes": "^4.4.3",
 		"pyodide": "^314.0.6",
