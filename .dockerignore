@@ -1,31 +1,19 @@
-# Keep the build context lean — anything in here is NOT sent to Docker.
+# Everything but what the Dockerfile copies and the build reads, so that
+# nothing else, a local .env or config.toml included, can reach an image.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!sveltekit.config.ts
+!vite.config.ts
+!tsconfig.json
+!src/
+!static/
+!scripts/
+!drizzle/
+!tests/image-smoke/tiled-rotated.heic
 
-# Build artifacts and dependency caches
-node_modules
-.svelte-kit
-build
-.pnpm-store
-bundle-stats.html
-
-# Local data (the runtime gets a bind-mounted ./data instead)
-data
-
-# Editor / OS junk
-.git
-.gitignore
-.github
-.vscode
-.idea
-.DS_Store
-
-# Secrets and local-only configs — never bake into the image
-.env
-.env.*
-!.env.example
-config.toml
-!config.toml.example
-
-# Misc
-*.md
-!README.md
-LICENSE
+# Generated inside those: demo chats, and launch images half written.
+scripts/screenshots/
+static/.splash-staging/
+**/.DS_Store
