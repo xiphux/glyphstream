@@ -12,7 +12,7 @@ arrived.
 ### Breaking
 
 - Notifications are now sent only to the push services of Chrome, Edge, Firefox and Safari. If one of your browsers uses another, such as a self-hosted one, add its host to the new `extra_push_hosts` setting under `[notifications]`, or that device stops getting notifications. It has to use HTTPS on the default port.
-- An invalid `[notifications]` section, such as VAPID keys that are not a pair or a space in `vapid_subject`, now turns push off. Check the server log for `notifications config invalid` after upgrading.
+- An invalid `[notifications]` section, such as VAPID keys that are not a pair, or a `vapid_subject` with a space or starting with `http://`, now turns push off. Check the server log for `notifications config invalid` after upgrading.
 
 ### Changed
 

@@ -190,8 +190,8 @@ describe('app-lock resume check', () => {
 	});
 
 	it('carries a navigation already in flight, not the page it is leaving', async () => {
-		// Tapping a completion notification resumes the app AND posts
-		// navigate_to_conversation into it. The lock redirect supersedes that
+		// Tapping a completion notification resumes the app AND sends
+		// it to the thread. The lock redirect supersedes that
 		// navigation, so the thread has to ride along in `from` — reading the
 		// committed URL would send the user to the page they were on before the tap.
 		stub().navigating.current = {

@@ -146,7 +146,7 @@ describe('tapping thread A while the window is parked on thread B', () => {
 	// a completion the user never looked at, and losing it loses the signal.
 
 	it('spares B when the navigation is already pending (Chromium ordering)', () => {
-		// The SW posts navigate_to_conversation, THEN focus() flips visibility,
+		// The SW posts the tap, THEN focus() flips visibility,
 		// so `navigating` is populated by the time we look.
 		const { ack, dismiss, state } = parkedOn('b');
 		state.pending = 'a';

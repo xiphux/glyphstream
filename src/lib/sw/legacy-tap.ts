@@ -6,7 +6,7 @@
  * then a tap arrives as that worker sends it: a `navigate_to_conversation`
  * message, and a record the page claims for a tap it was still loading through.
  *
- * TODO: delete this file, its test and its callers once no installed worker is
+ * TODO: delete this file, its callers and their tests once no installed worker is
  * that old. All a leftover one would lose is the thread to open on a tap.
  */
 

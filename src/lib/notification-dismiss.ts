@@ -7,8 +7,8 @@
  *  - the user is *looking at* the conversation, which is the acknowledgment
  *    the notification was asking for (see the chat route).
  *
- * The SW tags every notification it raises with the conversation id
- * (see `showNotification` in src/service-worker.ts), which is what makes
+ * Every notification for a conversation is tagged with its id (see
+ * `notificationFor` in #lib/sw/push-content), which is what makes
  * them addressable after the fact: `getNotifications({ tag })` returns
  * the ones still sitting in the tray.
  *
