@@ -673,7 +673,7 @@ describe('buildDebugSections — which worker is in charge', () => {
 		// worker and a live one that missed the deadline both arrive as the same
 		// silent timeout, and this string ships through Copy into bug reports.
 		expect(rowsOf(controlled(null), 'Environment')['Service worker'].note).toBe(
-			'build unknown — no reply (old build, or slow to wake)',
+			'build unknown — no answer',
 		);
 	});
 

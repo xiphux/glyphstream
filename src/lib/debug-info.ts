@@ -193,7 +193,7 @@ function workerNote(
 	// bug reports, and "predates the build query" would also decay from true to
 	// false over successive releases. Printing nothing is worse still: an empty
 	// note reads as "same build", the opposite of what a non-answer means.
-	if (build === null) return 'build unknown — no reply (old build, or slow to wake)';
+	if (build === null) return 'build unknown — no answer';
 	if (build !== pageVersion) return `build ${build}, page ${pageVersion} — update not applied yet`;
 	return `build ${build}`;
 }
