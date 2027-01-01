@@ -48,7 +48,6 @@ export {
 	assertHttpScheme,
 	assertHostnameRoutable,
 	isPrivateIp,
-	normalizeHostname,
 	fetchRoutable,
 } from './url-policy-base';
 

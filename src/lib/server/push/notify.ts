@@ -44,7 +44,7 @@ const log = createLogger('push');
 const MAX_TITLE_CHARS = 60;
 const MAX_PREVIEW_CHARS = 140;
 
-export type { NotifyModality, NotifyPushPayload };
+export type { NotifyModality };
 
 export interface NotifyConversationCompleteInput {
 	userId: string;

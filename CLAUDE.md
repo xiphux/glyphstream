@@ -312,7 +312,8 @@ tests/e2e/            # playwright (production-build webServer)
 ```
 pnpm dev          # http://localhost:5173
 pnpm check        # svelte-check (type + a11y)
-pnpm test         # vitest unit tests
+pnpm knip         # unused files, exports and dependencies
+pnpm test         # vitest unit tests (CI adds --coverage, with floors)
 pnpm test:e2e     # playwright (auto-builds + boots production server)
 pnpm db:generate  # generate a drizzle migration after schema edits
 pnpm analyze      # production build with rollup-plugin-visualizer

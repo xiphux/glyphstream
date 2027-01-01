@@ -1,0 +1,23 @@
+// Files, exports and dependencies nothing reaches, so that Renovate does not
+// keep updating a package nobody uses. CI runs it (`pnpm knip`).
+//
+// The SvelteKit, Vitest and Playwright plugins find the routes, specs and
+// configs. An entry here is a file something starts by path.
+{
+	"$schema": "./node_modules/knip/schema-jsonc.json",
+	"entry": [
+		// Run by hand, see scripts/screenshots/README.md.
+		"scripts/screenshots/{capture,seed}.ts",
+		"scripts/screenshots/mock-upstream.mjs",
+		// Run inside the image by tests/image-smoke/run.sh.
+		"tests/image-smoke/smoke.mjs"
+	],
+	// An export that only its own file uses is a wider door than needed, but
+	// not dead code.
+	"ignoreExportsUsedInFile": true,
+	// Programs the machine provides, not packages.
+	"ignoreBinaries": ["ffmpeg", "openssl"],
+	// Passed to `node --import` with a path from the repository's root, which
+	// knip looks for beside the spec.
+	"ignoreUnresolved": ["./tests/e2e/fixtures/capture-server-errors.mjs"]
+}

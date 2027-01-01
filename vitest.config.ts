@@ -101,5 +101,14 @@ export default defineConfig({
 		// on — about one run in ten. Plain threads involve no VM contexts.
 		// `npx vitest doctor` re-measures all of this.
 		pool: 'threads',
+		// Measured with `pnpm test --coverage`, as CI runs it. Much of the UI is
+		// covered by the e2e suite instead, which this does not see. The floors
+		// are just under what was measured; raise them as it grows.
+		coverage: {
+			provider: 'v8',
+			include: ['src/**/*.{ts,svelte}'],
+			reporter: ['text-summary'],
+			thresholds: { statements: 79, branches: 73, functions: 79, lines: 81 },
+		},
 	},
 });

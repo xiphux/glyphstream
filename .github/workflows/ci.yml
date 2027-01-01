@@ -98,7 +98,7 @@ jobs:
           # recorded as docker.yml's. A pull request's is ci.yml's.
           workflows: ci.yml docker.yml
 
-  # Lint, type-check, formatting and the migration check share one job
+  # Lint, type-check, formatting, unused code and the migration check share one job
   # rather than several: each takes well under a minute, and they'd otherwise
   # each pay the ~40s checkout + install to run in parallel.
   # `continue-on-error` is NOT set on any of them — all of them gate the PR.
@@ -130,7 +130,7 @@ jobs:
         run: pnpm rebuild esbuild
 
       # Independent checks, so `if: always()` keeps a formatting nit from
-      # hiding a type error (and vice versa) — one run reports all three.
+      # hiding a type error (and vice versa) — one run reports them all.
       - name: Type-check
         run: pnpm check
 
@@ -141,6 +141,11 @@ jobs:
       - name: Format
         if: always()
         run: pnpm format:check
+
+      # Files, exports and dependencies nothing reaches.
+      - name: Unused code
+        if: always()
+        run: pnpm knip
 
       # schema.ts and the committed migrations must agree. A schema edit
       # committed without its migration leaves `generate` with work to do, and
@@ -337,8 +342,22 @@ jobs:
       - name: Build native modules
         run: pnpm rebuild esbuild
 
+      # Naming a reporter drops the defaults, so they are named too. The floors
+      # for coverage are in vitest.config.ts.
       - name: Unit tests
-        run: pnpm test
+        run: >-
+          pnpm test --coverage --reporter=default --reporter=github-actions
+          --reporter=json --outputFile.json="$RUNNER_TEMP/unit.json"
+
+      # Renovate merges updates of Vitest and Playwright on a green run, and
+      # one that found fewer test files would be green too. Playwright only
+      # lists its files here; the shards below run them.
+      - name: Every test file was picked up
+        run: |
+          node scripts/assert-tests-collected.ts "$RUNNER_TEMP/unit.json" \
+            'tests/{unit,component}/**/*.{test,spec}.{js,ts}'
+          pnpm exec playwright test --list --reporter=json > "$RUNNER_TEMP/e2e.json"
+          node scripts/assert-tests-collected.ts "$RUNNER_TEMP/e2e.json" 'tests/e2e/**/*.spec.ts'
 
   # Sharded three ways, because this suite is the whole critical path: run
   # serially it was ~6.5 minutes of tests in a job every other check had long

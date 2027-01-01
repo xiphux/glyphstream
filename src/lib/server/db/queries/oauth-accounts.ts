@@ -18,17 +18,6 @@ import { oauthAccounts, users } from '../schema';
 import type { OAuthAccountSummary } from '#lib/types/api.js';
 export type { OAuthAccountSummary };
 
-export interface OAuthAccountRow {
-	id: string;
-	userId: string;
-	provider: string;
-	externalId: string;
-	externalUsername: string | null;
-	externalEmail: string | null;
-	createdAt: number;
-	lastSyncedAt: number | null;
-}
-
 export interface AddOAuthAccountInput {
 	userId: string;
 	provider: string;
