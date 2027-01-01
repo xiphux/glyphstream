@@ -1,21 +1,12 @@
 # pnpm settings. NOT a monorepo — there's no `packages:` list; this file
 # exists because pnpm stopped reading the `pnpm` field of package.json
-# (it warns and *silently ignores* the keys, which quietly dropped the
-# security overrides below). This is their new home.
-
-# Transitive-dependency floors, all security-advisory driven. These are
-# not direct deps — they arrive under @modelcontextprotocol/sdk and
-# friends — so a plain upgrade can't move them.
+# (it warns and *silently ignores* the keys, which once quietly dropped
+# security overrides). This is their new home.
 #
-# (`cookie: '>=0.7.0'` used to be here, for GHSA-pxg6-pf52-xh8x while kit 2
-# declared ^0.6.0. It came out with SvelteKit 3, which depends on cookie ^2: an
-# override replaces EVERY spec for the package, so the floor resolved kit's ^2
-# to the 0.7.2 already in the lockfile — a cookie API kit 3 doesn't speak. The
-# other consumer, express under the MCP SDK, declares ^0.7.1 on its own.)
-overrides:
-  hono: '>=4.13.5'
-  '@hono/node-server': '>=2.0.5'
-  qs: '>=6.16.0'
+# An override, if one is needed again, has a reason and an upper bound
+# (`>=4.13.5 <5`). It replaces every spec for the package, peer ranges
+# included, so an open floor lets in a major its dependents can't use. Remove
+# it once they ask for a fixed version themselves.
 
 # Install-script decisions. Replaces the old `onlyBuiltDependencies` list,
 # which pnpm 11 removed; pnpm 12 additionally turns an undecided script from a
@@ -67,9 +58,8 @@ engineStrict: true
 #
 # Keep it at or below the shortest age Renovate asks for (3 days, for
 # patches, set in the shared preset .github/renovate.json5 extends), or
-# Renovate's own PRs fail to install. A security fix younger than this can't
-# be installed either, though Renovate raises those immediately: its PR fails
-# install until the version is three days old, and then passes on a re-run.
-# Let it wait rather than adding a minimumReleaseAgeExclude (CLAUDE.md says
-# why).
+# Renovate's own PRs fail to install. Its PR for a security fix is the
+# exception: it comes at once and adds that one version to
+# minimumReleaseAgeExclude here (`toolSettings` in the preset), and is never
+# merged without a person. Don't add to that list by hand (CLAUDE.md says why).
 minimumReleaseAge: 4320

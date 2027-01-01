@@ -344,13 +344,13 @@ exact-match `apple-touch-startup-image` media query.
   Never symlink the main checkout's `node_modules` into one and run pnpm
   there — pnpm reinstalls through the symlink and rewrites the main
   checkout's `node_modules`.
-- **pnpm settings live in `pnpm-workspace.yaml`** (`overrides`,
-  `allowBuilds`), not package.json's `pnpm` field — pnpm stopped reading
-  that field and _silently ignores_ it, which is how the security
-  overrides got disabled once already. It's not a monorepo; the file
-  exists only to hold settings. Docker must `COPY` it alongside
+- **pnpm settings live in `pnpm-workspace.yaml`** (`allowBuilds`,
+  `minimumReleaseAge`, any `overrides`), not package.json's `pnpm` field —
+  pnpm stopped reading that field and _silently ignores_ it, which is how
+  security overrides got disabled once already. It's not a monorepo; the
+  file exists only to hold settings. Docker must `COPY` it alongside
   package.json/pnpm-lock.yaml or `--frozen-lockfile` fails on the
-  overrides mismatch. `.npmrc` is auth/registry-only since pnpm 11 and
+  settings mismatch. `.npmrc` is auth/registry-only since pnpm 11 and
   everything else in it is ignored, so settings go here, not there.
 - **pnpm refuses packages younger than `minimumReleaseAge`** — 3 days here
   (`pnpm-workspace.yaml`; pnpm's own default is 24h). It's the "malicious
@@ -361,7 +361,8 @@ exact-match `apple-touch-startup-image` media query.
   `pnpm add`/`update`. Lower the range in package.json, then
   `pnpm clean --lockfile && pnpm install`. Don't take pnpm's offer to
   auto-add the version to `minimumReleaseAgeExclude`; that's a permanent
-  hole punched in the policy to dodge a problem that expires on its own.
+  hole punched in the policy to dodge a problem that expires on its own. Only
+  Renovate adds to it, one version at a time, in a security fix's pull request.
 - **TypeScript 7 only, and svelte-check's support for it is experimental.** It
   reads `.svelte` files through `@sveltejs/ts-content-mapper`
   (`contentMappers` in tsconfig.json), and a bare `tsc` over them needs
