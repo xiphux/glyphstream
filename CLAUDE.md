@@ -196,10 +196,12 @@ tests/e2e/            # playwright (production-build webServer)
   unavailable.
 - **`dependencies` holds only what can't be bundled**: packages that load
   files from their own directory at runtime — `sharp` (native binary),
-  `pyodide` (WASM + stdlib), `shiki` and `@shikijs/langs`/`themes`. Everything
-  else, server libraries included (`drizzle-orm`, `markdown-it`, the MCP SDK…),
-  is a `devDependency`: adapter-node bundles those into `build/server`, and the
-  image's `--prod` install leaves them out. The esbuild'd operator scripts
+  `pyodide` (WASM + stdlib), `shiki` and `@shikijs/langs`/`themes` — plus
+  `@opentelemetry/api`, which the MCP client imports and SvelteKit's build
+  always leaves external. Everything else, server libraries included
+  (`drizzle-orm`, `markdown-it`, the MCP SDK…), is a `devDependency`:
+  adapter-node bundles those into `build/server`, and the image's `--prod`
+  install leaves them out. The esbuild'd operator scripts
   (`build` in package.json) carry the same list as `--external:` flags, so a
   new unbundleable package goes in both places. Getting it wrong passes unit
   and e2e, which run on the full dev install; only `tests/image-smoke` catches

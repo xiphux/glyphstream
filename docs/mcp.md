@@ -29,6 +29,12 @@ Two transports ship in v1:
   `idle_timeout_seconds`, like stdio, so N users × M servers of sessions
   don't linger.
 
+Servers on either generation of the protocol work, with nothing to configure:
+when connecting, GlyphStream checks for the `2026-07-28` protocol and otherwise
+uses the older `initialize` handshake. For a `stdio` server, that check briefly
+starts a second copy of the process; for one on the older protocol, only on the
+first connection.
+
 ## Setup
 
 **1.** Add the server block(s) to your `config.toml`:

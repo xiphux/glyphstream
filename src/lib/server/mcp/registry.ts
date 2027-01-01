@@ -1,8 +1,8 @@
-import { McpError } from '@modelcontextprotocol/sdk/types.js';
-import { StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import { loadMcpServers, type LoadedMcpServer, type McpAuthMode } from './config';
 import {
 	connectMcpServer,
+	ERA_PROBE_TIMEOUT_MS,
 	MAX_CONNECT_ATTEMPTS,
 	type McpConnection,
 	type McpToolDescriptor,
@@ -153,10 +153,11 @@ export function getMcpServerTools(serverId: string): McpToolDescriptor[] {
  * ceiling is the slowest single server's — and one server spends its own
  * `timeout_seconds` on each of `MAX_CONNECT_ATTEMPTS` handshake rolls (the
  * session-lost retry, the Fastmail case client.ts describes), plus one more
- * for the `listTools` call `doConnect` bounds by the same budget. Both terms
- * are referenced, not hardcoded: the attempt count is imported so a change
- * there can't silently leave this short, and the `+ 1` is doConnect's own
- * `withTimeout`, right below in this file.
+ * for the `listTools` call `doConnect` bounds by the same budget, plus the one
+ * protocol-era probe that precedes the first handshake. The terms are
+ * referenced, not hardcoded: the attempt count and probe limit are imported so
+ * a change there can't silently leave this short, and the `+ 1` is doConnect's
+ * own `withTimeout`, right below in this file.
  *
  * The retry is http-only, so a stdio-only deployment is priced roughly 1.5x
  * longer than it can actually need — deliberately. Erring long only means
@@ -176,7 +177,8 @@ export function healthyBootstrapBudgetMs(): number {
 	for (const cfg of serverConfigs.values()) {
 		if (cfg.auth === 'global') slowestSeconds = Math.max(slowestSeconds, cfg.timeoutSeconds);
 	}
-	return slowestSeconds * (MAX_CONNECT_ATTEMPTS + 1) * 1000;
+	if (slowestSeconds === 0) return 0;
+	return slowestSeconds * (MAX_CONNECT_ATTEMPTS + 1) * 1000 + ERA_PROBE_TIMEOUT_MS;
 }
 
 /** Server ids of all GLOBAL servers — the boot tool-registration set. */
@@ -434,14 +436,7 @@ export async function callMcpTool(
 	} catch (err) {
 		if (signal.aborted) throw err;
 
-		// Only retry on transport-send failures that prove the request never
-		// reached the server. Do NOT retry on protocol-level or server-side
-		// errors where the request may have been processed:
-		//   - McpError (timeout, connection-closed-after-send, JSON-RPC errors)
-		//   - StreamableHTTPError (HTTP error status — server received the POST)
-		// A missed retry on a genuine transport drop is recoverable (the model
-		// re-calls); a double-execution of a side-effecting tool is not.
-		if (err instanceof McpError || err instanceof StreamableHTTPError) {
+		if (mayHaveReachedServer(err)) {
 			throw err;
 		}
 
@@ -451,6 +446,19 @@ export async function callMcpTool(
 		markActive(key);
 		return result;
 	}
+}
+
+/**
+ * Whether a failed call may have been processed by the server, in which case
+ * it must not be retried. A missed retry on a genuine transport drop is
+ * recoverable (the model re-calls); a double execution of a side-effecting
+ * tool is not. So every error the SDK classifies counts as reached (JSON-RPC
+ * errors, timeouts, connections closed after the send, HTTP error statuses),
+ * except the one it raises for having no connection to send on.
+ */
+function mayHaveReachedServer(err: unknown): boolean {
+	if (err instanceof SdkError) return err.code !== SdkErrorCode.NotConnected;
+	return err instanceof ProtocolError;
 }
 
 /**

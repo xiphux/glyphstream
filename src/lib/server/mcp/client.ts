@@ -1,9 +1,5 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import {
-	StdioClientTransport,
-	getDefaultEnvironment,
-} from '@modelcontextprotocol/sdk/client/stdio.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import type { LoadedMcpServer } from './config';
 
 export interface McpToolDescriptor {
@@ -47,22 +43,42 @@ export interface McpConnection {
  * return a connection wrapper. Throws on any failure (caller catches and
  * records).
  *
+ * Servers speak one of two protocol eras: `modern` (2026-07-28 on, no handshake)
+ * or `legacy` (the `initialize` handshake). The first attempt probes for the
+ * era; see openProbingEra.
+ *
  * For Streamable HTTP transports this re-rolls the handshake on a "Session
  * not found" response, up to MAX_CONNECT_ATTEMPTS times in total. That
  * constant is load-bearing beyond this function: each attempt carries the
- * full `connectTimeoutMs`, so it sets how long a healthy connect can take,
- * and healthyBootstrapBudgetMs in registry.ts prices the readiness wait off
- * it. Changing it changes that budget. Per the MCP spec, the client is meant
- * to discard a stale session ID and re-initialize when it sees this; the
- * @modelcontextprotocol/sdk doesn't do that automatically. At boot we
- * have no session ID of our own to clear, but the upstream's session
+ * full `connectTimeoutMs` (the first also ERA_PROBE_TIMEOUT_MS), so it sets
+ * how long a healthy connect can take, and healthyBootstrapBudgetMs in
+ * registry.ts prices the readiness wait off it. Changing it changes that
+ * budget. Per the MCP spec, the client is meant to discard a stale session ID
+ * and re-initialize when it sees this; the SDK doesn't do that automatically.
+ * At boot we have no session ID of our own to clear, but the upstream's session
  * affinity may need a second roll — Fastmail's MCP, for example, load-
  * balances such that `initialize` and `notifications/initialized` can
  * land on different replicas, and the second one rejects the session
  * the first one just minted. Rebuilding the Client + transport and
- * trying again clears the SDK's internal `_sessionId` for free.
+ * trying again clears the SDK's internal `_sessionId` for free. Only the
+ * legacy era has sessions, so the re-roll doesn't probe again.
  */
 export const MAX_CONNECT_ATTEMPTS = 2;
+
+/**
+ * How long a server gets to answer the era probe, on top of `connectTimeoutMs`.
+ * Long enough for a cold `npx` start; a legacy stdio server that ignores
+ * unknown requests costs all of it, once per process lifetime.
+ */
+export const ERA_PROBE_TIMEOUT_MS = 10_000;
+
+/**
+ * Ids of the stdio servers last seen to be legacy. Probing a stdio server
+ * spawns a second, throwaway process, which every respawn after an idle reap
+ * would otherwise pay for. HTTP servers aren't remembered: their probe is one
+ * request, and they can be upgraded while this process runs.
+ */
+const legacyStdioServers = new Set<string>();
 
 export async function connectMcpServer(
 	cfg: LoadedMcpServer,
@@ -71,7 +87,9 @@ export async function connectMcpServer(
 	let lastErr: unknown;
 	for (let attempt = 1; attempt <= MAX_CONNECT_ATTEMPTS; attempt++) {
 		try {
-			return await openMcpConnection(cfg, connectTimeoutMs);
+			return attempt === 1
+				? await openProbingEra(cfg, connectTimeoutMs)
+				: await openMcpConnection(cfg, connectTimeoutMs, 'legacy');
 		} catch (err) {
 			lastErr = err;
 			// Anything that isn't a retryable session-loss fails now, on any
@@ -80,6 +98,42 @@ export async function connectMcpServer(
 		}
 	}
 	throw lastErr;
+}
+
+/**
+ * Connect in whichever era the server speaks. The SDK itself falls back to the
+ * legacy handshake when the probe's answer identifies a legacy server; this
+ * also falls back when the probe settles nothing (a 5xx, silence over HTTP, a
+ * dropped connection, a 401 or 403), since a legacy server or a gateway in
+ * front of it may react that way to a request it doesn't know. If the server
+ * is really down or the token is bad, the handshake reports it.
+ */
+async function openProbingEra(
+	cfg: LoadedMcpServer,
+	connectTimeoutMs: number,
+): Promise<McpConnection> {
+	if (legacyStdioServers.has(cfg.id)) {
+		try {
+			return await openMcpConnection(cfg, connectTimeoutMs, 'legacy');
+		} catch (err) {
+			legacyStdioServers.delete(cfg.id);
+			throw err;
+		}
+	}
+	try {
+		return await openMcpConnection(cfg, connectTimeoutMs, 'auto');
+	} catch (err) {
+		if (!isInconclusiveProbeError(err)) throw err;
+		return await openMcpConnection(cfg, connectTimeoutMs, 'legacy');
+	}
+}
+
+/**
+ * Whether connecting failed in the era probe, before any handshake. Matches on
+ * the message because a probe timeout shares its code with a handshake timeout.
+ */
+function isInconclusiveProbeError(err: unknown): boolean {
+	return err instanceof Error && err.message.startsWith('Version negotiation');
 }
 
 /**
@@ -119,14 +173,19 @@ export function postOnlyFetch(input: string | URL, init?: RequestInit): Promise<
 async function openMcpConnection(
 	cfg: LoadedMcpServer,
 	connectTimeoutMs: number,
+	era: 'auto' | 'legacy',
 ): Promise<McpConnection> {
+	const probeTimeoutMs = era === 'auto' ? ERA_PROBE_TIMEOUT_MS : 0;
 	const client = new Client(
 		// __APP_VERSION__ is baked from package.json at build time (see
 		// vite.config.ts). Keeps the MCP initialize handshake's
 		// clientInfo.version in lockstep with the build the server's
 		// actually running, instead of drifting silently on each bump.
 		{ name: 'glyphstream', version: __APP_VERSION__ },
-		{ capabilities: {} },
+		{
+			capabilities: {},
+			versionNegotiation: { mode: era, probe: { timeoutMs: probeTimeoutMs } },
+		},
 	);
 
 	const transport =
@@ -146,7 +205,11 @@ async function openMcpConnection(
 				});
 
 	const ac = new AbortController();
-	const timer = setTimeout(() => ac.abort(new Error('MCP connect timed out')), connectTimeoutMs);
+	// The SDK ignores the signal during the probe, which has its own timeout.
+	const timer = setTimeout(
+		() => ac.abort(new Error('MCP connect timed out')),
+		probeTimeoutMs + connectTimeoutMs,
+	);
 	try {
 		await client.connect(transport, { signal: ac.signal });
 	} catch (err) {
@@ -154,6 +217,10 @@ async function openMcpConnection(
 		throw err;
 	} finally {
 		clearTimeout(timer);
+	}
+
+	if (cfg.transport === 'stdio' && client.getProtocolEra() === 'legacy') {
+		legacyStdioServers.add(cfg.id);
 	}
 
 	const closeListeners: Array<() => void> = [];
@@ -185,7 +252,6 @@ async function openMcpConnection(
 		async callTool(name, args, signal, timeoutMs): Promise<McpCallResult> {
 			const res = await client.callTool(
 				{ name, arguments: (args as Record<string, unknown> | undefined) ?? {} },
-				undefined,
 				{ signal, timeout: timeoutMs },
 			);
 			return {

@@ -30,9 +30,8 @@ vi.mock('#lib/server/mcp/client.js', async (importOriginal) => ({
 	connectMcpServer: (...args: unknown[]) => mocks.connectImpl(...args),
 }));
 
-import { MAX_CONNECT_ATTEMPTS } from '#lib/server/mcp/client.js';
-import { McpError } from '@modelcontextprotocol/sdk/types.js';
-import { StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { ERA_PROBE_TIMEOUT_MS, MAX_CONNECT_ATTEMPTS } from '#lib/server/mcp/client.js';
+import { ProtocolError, SdkError, SdkErrorCode, SdkHttpError } from '@modelcontextprotocol/client';
 
 import {
 	healthyBootstrapBudgetMs,
@@ -184,7 +183,7 @@ describe('initializeMcpServers', () => {
 });
 
 describe('callMcpTool retry narrowing', () => {
-	it('does NOT retry on McpError (timeout), propagates the error and does not mark idle', async () => {
+	it('does NOT retry on a timeout, propagates the error and does not mark idle', async () => {
 		const sid = 'test-server';
 		mocks.servers = [
 			{
@@ -200,7 +199,7 @@ describe('callMcpTool retry narrowing', () => {
 			},
 		];
 		const conn = fakeConnection(['my_tool']);
-		const timeoutErr = new McpError(-32001, 'Request timed out');
+		const timeoutErr = new SdkError(SdkErrorCode.RequestTimeout, 'Request timed out');
 		conn.callTool.mockRejectedValue(timeoutErr);
 		mocks.connectImpl.mockResolvedValue(conn);
 
@@ -216,7 +215,7 @@ describe('callMcpTool retry narrowing', () => {
 		expect(states.find((s) => s.id === sid)?.state).toBe('connected');
 	});
 
-	it('does NOT retry on McpError (server error), propagates the error', async () => {
+	it('does NOT retry on ProtocolError (server error), propagates the error', async () => {
 		const sid = 'test-server';
 		mocks.servers = [
 			{
@@ -232,7 +231,7 @@ describe('callMcpTool retry narrowing', () => {
 			},
 		];
 		const conn = fakeConnection(['my_tool']);
-		const serverErr = new McpError(-32603, 'Internal error');
+		const serverErr = new ProtocolError(-32603, 'Internal error');
 		conn.callTool.mockRejectedValue(serverErr);
 		mocks.connectImpl.mockResolvedValue(conn);
 
@@ -245,7 +244,35 @@ describe('callMcpTool retry narrowing', () => {
 		expect(mocks.connectImpl).toHaveBeenCalledTimes(1);
 	});
 
-	it('does NOT retry on StreamableHTTPError (HTTP error status), propagates the error', async () => {
+	it('retries on a fresh connection when there was none to send on', async () => {
+		const sid = 'test-server';
+		mocks.servers = [
+			{
+				id: sid,
+				displayName: 'Test Server',
+				transport: 'stdio',
+				auth: 'global',
+				command: 'x',
+				args: [],
+				env: {},
+				timeoutSeconds: 30,
+				idleTimeoutSeconds: 900,
+			},
+		];
+		const dead = fakeConnection(['my_tool']);
+		dead.callTool.mockRejectedValue(new SdkError(SdkErrorCode.NotConnected, 'Not connected'));
+		const fresh = fakeConnection(['my_tool']);
+		mocks.connectImpl.mockResolvedValueOnce(dead).mockResolvedValueOnce(fresh);
+
+		await initializeMcpServers();
+
+		await callMcpTool(sid, 'user1', 'my_tool', {}, new AbortController().signal);
+
+		expect(fresh.callTool).toHaveBeenCalledTimes(1);
+		expect(mocks.connectImpl).toHaveBeenCalledTimes(2);
+	});
+
+	it('does NOT retry on SdkHttpError (HTTP error status), propagates the error', async () => {
 		const sid = 'test-server';
 		mocks.servers = [
 			{
@@ -260,7 +287,9 @@ describe('callMcpTool retry narrowing', () => {
 			},
 		];
 		const conn = fakeConnection(['my_tool']);
-		const httpErr = new StreamableHTTPError(502, 'Bad Gateway');
+		const httpErr = new SdkHttpError(SdkErrorCode.ClientHttpNotImplemented, 'Bad Gateway', {
+			status: 502,
+		});
 		conn.callTool.mockRejectedValue(httpErr);
 		mocks.connectImpl.mockResolvedValue(conn);
 
@@ -332,28 +361,30 @@ describe('healthyBootstrapBudgetMs', () => {
 		...over,
 	});
 
-	it('allows one timeout per handshake attempt, plus one for listTools', async () => {
+	it('allows one timeout per handshake attempt, plus one for listTools and the era probe', async () => {
 		mocks.servers = [server({ id: 'a', timeoutSeconds: 30 })];
 		mocks.connectImpl.mockResolvedValue(fakeConnection([]));
 		await initializeMcpServers();
-		expect(healthyBootstrapBudgetMs()).toBe(90_000);
-		// Pinned to the real constant, not to the 3 it currently multiplies out
+		expect(healthyBootstrapBudgetMs()).toBe(100_000);
+		// Pinned to the real constants, not to what they currently work out
 		// to. connectMcpServer's retry count and this budget have to move
 		// together — the budget going short is silent, and shows up much later
 		// as /api/mcp/ready giving up on bootstraps that were never unhealthy.
-		expect(healthyBootstrapBudgetMs()).toBe(30 * (MAX_CONNECT_ATTEMPTS + 1) * 1000);
+		expect(healthyBootstrapBudgetMs()).toBe(
+			30 * (MAX_CONNECT_ATTEMPTS + 1) * 1000 + ERA_PROBE_TIMEOUT_MS,
+		);
 	});
 
 	it('tracks an operator-raised timeout rather than the default', async () => {
 		// The case a hardcoded 30s cap gets wrong: this bootstrap is healthy for
-		// up to 180s, and giving up at 30s would report `ready: false` for it.
+		// up to 190s, and giving up at 30s would report `ready: false` for it.
 		mocks.servers = [
 			server({ id: 'a', timeoutSeconds: 30 }),
 			server({ id: 'b', timeoutSeconds: 60 }),
 		];
 		mocks.connectImpl.mockResolvedValue(fakeConnection([]));
 		await initializeMcpServers();
-		expect(healthyBootstrapBudgetMs()).toBe(180_000);
+		expect(healthyBootstrapBudgetMs()).toBe(190_000);
 	});
 
 	it('ignores per-user servers, which bootstrap never connects', async () => {
@@ -365,7 +396,7 @@ describe('healthyBootstrapBudgetMs', () => {
 		];
 		mocks.connectImpl.mockResolvedValue(fakeConnection([]));
 		await initializeMcpServers();
-		expect(healthyBootstrapBudgetMs()).toBe(30_000);
+		expect(healthyBootstrapBudgetMs()).toBe(40_000);
 	});
 
 	it('is zero with no global servers — nothing to connect, nothing to wait for', async () => {

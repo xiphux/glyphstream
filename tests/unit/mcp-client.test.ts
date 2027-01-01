@@ -14,21 +14,28 @@ const mocks = vi.hoisted(() => ({
 	transportInstances: [] as unknown[],
 }));
 
-vi.mock('@modelcontextprotocol/sdk/client/index.js', () => {
+vi.mock('@modelcontextprotocol/client', () => {
 	class Client {
 		connect = vi.fn((t: unknown, o?: unknown) => mocks.connectImpl(t, o));
 		close = vi.fn(async () => {});
 		listTools = vi.fn(async () => ({ tools: [] }));
 		callTool = vi.fn(async () => ({ content: [], isError: false }));
+		getProtocolEra = vi.fn(() => 'legacy');
 		onclose: undefined | (() => void) = undefined;
 		constructor() {
 			mocks.clientInstances.push(this);
 		}
 	}
-	return { Client };
+	class StreamableHTTPClientTransport {
+		close = vi.fn(async () => {});
+		constructor() {
+			mocks.transportInstances.push(this);
+		}
+	}
+	return { Client, StreamableHTTPClientTransport };
 });
 
-vi.mock('@modelcontextprotocol/sdk/client/stdio.js', () => {
+vi.mock('@modelcontextprotocol/client/stdio', () => {
 	class StdioClientTransport {
 		close = vi.fn(async () => {});
 		constructor() {
@@ -36,16 +43,6 @@ vi.mock('@modelcontextprotocol/sdk/client/stdio.js', () => {
 		}
 	}
 	return { StdioClientTransport, getDefaultEnvironment: () => ({}) };
-});
-
-vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => {
-	class StreamableHTTPClientTransport {
-		close = vi.fn(async () => {});
-		constructor() {
-			mocks.transportInstances.push(this);
-		}
-	}
-	return { StreamableHTTPClientTransport };
 });
 
 // Stub the build-time global so client.ts can import without Vite.

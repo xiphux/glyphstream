@@ -1,25 +1,36 @@
 /**
- * `connectMcpServer` against a REAL MCP server built on the SDK itself — no
- * mocks of `@modelcontextprotocol/sdk`.
+ * `connectMcpServer` against REAL MCP servers, with no mocks of the SDK: legacy
+ * ones built on the v1 SDK (`@modelcontextprotocol/sdk`, a dependency only for
+ * this) and modern-only ones on the v2 SDK.
  *
- * mcp-client.test.ts mocks all three SDK entry points and the registry tests mock
- * our client, so an SDK minor (auto-merged: it's 1.x) that changed transport
- * behavior or error classes would pass the suite. These pin what we rely on:
+ * mcp-client.test.ts mocks the SDK entry points and the registry tests mock our
+ * client, so an auto-merged SDK minor that changed transport behavior or error
+ * classes would pass the suite. These pin what we rely on:
  *
+ * - connecting to both protocol eras, including to a legacy server that reacts
+ *   badly to the era probe;
  * - list/call round-trips over Streamable HTTP and stdio, with the bearer header
  *   and `isError` surfaced as we map them;
  * - `post_only` never opening the server→client GET stream;
  * - the handshake re-roll on a "Session not found" response (the Fastmail case);
  * - the error CLASSES registry.ts's retry decision keys on: a server-side tool
- *   error must be `McpError` and an HTTP error status `StreamableHTTPError`
- *   (neither may be retried — the call may have run), while a refused
- *   connection must be neither (safe to retry);
+ *   error must be `ProtocolError`, and an HTTP error status or a timeout
+ *   `SdkError` (neither may be retried — the call may have run), while a
+ *   refused connection must be neither (safe to retry);
  * - a per-call timeout rejecting within the budget;
  * - `onClose` firing when a stdio server exits.
  */
-import { createServer, type IncomingMessage, type Server as HttpServer } from 'node:http';
+import {
+	createServer,
+	type IncomingMessage,
+	type Server as HttpServer,
+	type ServerResponse,
+} from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -31,7 +42,8 @@ import {
 	ListToolsRequestSchema,
 	McpError,
 } from '@modelcontextprotocol/sdk/types.js';
-import { StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { ProtocolError, SdkError, SdkErrorCode, SdkHttpError } from '@modelcontextprotocol/client';
+import { createMcpHandler, Server as ModernServer } from '@modelcontextprotocol/server';
 import { connectMcpServer, type McpConnection } from '../../src/lib/server/mcp/client';
 import type { LoadedHttpMcpServer, LoadedStdioMcpServer } from '../../src/lib/server/mcp/config';
 
@@ -78,8 +90,14 @@ function mcpServer(): Server {
 
 interface Harness {
 	url: string;
-	requests: Array<{ method: string; accept: string; authorization: string | undefined }>;
-	/** Answer the next N non-initialize POSTs with the given status + body. */
+	requests: Array<{
+		method: string;
+		accept: string;
+		authorization: string | undefined;
+		/** The JSON-RPC method, on a POST. */
+		rpc: string | undefined;
+	}>;
+	/** Answer the next N POSTs, the handshake's and era probe's aside, with the given status + body. */
 	failNext: (count: number, status: number, body: unknown) => void;
 	close: () => Promise<void>;
 }
@@ -87,7 +105,8 @@ interface Harness {
 const harnesses: Harness[] = [];
 const connections: McpConnection[] = [];
 
-async function startHttpServer(): Promise<Harness> {
+/** `onProbe` answers the era probe in place of the SDK server. */
+async function startHttpServer(onProbe?: (res: ServerResponse) => void): Promise<Harness> {
 	const transports = new Map<string, StreamableHTTPServerTransport>();
 	const requests: Harness['requests'] = [];
 	let failures: { count: number; status: number; body: unknown } | null = null;
@@ -101,16 +120,23 @@ async function startHttpServer(): Promise<Harness> {
 
 	const http: HttpServer = createServer((req, res) => {
 		void (async () => {
+			const body = req.method === 'POST' ? await readBody(req) : undefined;
+			const rpc = (body as { method?: string } | undefined)?.method;
 			requests.push({
 				method: req.method ?? '',
 				accept: req.headers.accept ?? '',
 				authorization: req.headers.authorization,
+				rpc,
 			});
-			const body = req.method === 'POST' ? await readBody(req) : undefined;
-			const isInitialize =
-				!!body && typeof body === 'object' && (body as { method?: string }).method === 'initialize';
+			const isInitialize = rpc === 'initialize';
+			const isProbe = rpc === 'server/discover';
 
-			if (failures && failures.count > 0 && req.method === 'POST' && !isInitialize) {
+			if (isProbe && onProbe) {
+				onProbe(res);
+				return;
+			}
+
+			if (failures && failures.count > 0 && req.method === 'POST' && !isInitialize && !isProbe) {
 				failures.count--;
 				res.writeHead(failures.status, { 'content-type': 'application/json' });
 				res.end(JSON.stringify(failures.body));
@@ -246,20 +272,21 @@ describe('connectMcpServer over Streamable HTTP (real SDK server)', () => {
 
 		const conn = await connect(httpCfg(h.url));
 
-		expect(h.requests.filter((r) => r.method === 'POST').length).toBeGreaterThanOrEqual(3);
+		expect(h.requests.filter((r) => r.rpc === 'initialize').length).toBe(2);
+		expect(h.requests.filter((r) => r.rpc === 'server/discover').length).toBe(1);
 		expect((await conn.listTools()).length).toBe(4);
 	});
 
-	it('a server-side tool error is an McpError (registry must not retry it)', async () => {
+	it('a server-side tool error is a ProtocolError (registry must not retry it)', async () => {
 		const h = await startHttpServer();
 		const conn = await connect(httpCfg(h.url));
 
 		const err = await conn.callTool('fail', {}, signal(), TIMEOUT_MS).catch((e: unknown) => e);
-		expect(err).toBeInstanceOf(McpError);
-		expect((err as McpError).message).toContain('tool exploded');
+		expect(err).toBeInstanceOf(ProtocolError);
+		expect((err as ProtocolError).message).toContain('tool exploded');
 	});
 
-	it('an HTTP error status is a StreamableHTTPError (registry must not retry it)', async () => {
+	it('an HTTP error status is an SdkHttpError (registry must not retry it)', async () => {
 		const h = await startHttpServer();
 		const conn = await connect(httpCfg(h.url));
 		h.failNext(1, 500, { error: 'boom' });
@@ -267,7 +294,7 @@ describe('connectMcpServer over Streamable HTTP (real SDK server)', () => {
 		const err = await conn
 			.callTool('echo', { text: 'x' }, signal(), TIMEOUT_MS)
 			.catch((e: unknown) => e);
-		expect(err).toBeInstanceOf(StreamableHTTPError);
+		expect(err).toBeInstanceOf(SdkHttpError);
 	});
 
 	it('a refused connection is neither class (registry may retry it)', async () => {
@@ -280,19 +307,133 @@ describe('connectMcpServer over Streamable HTTP (real SDK server)', () => {
 			.callTool('echo', { text: 'x' }, signal(), TIMEOUT_MS)
 			.catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(Error);
-		expect(err).not.toBeInstanceOf(McpError);
-		expect(err).not.toBeInstanceOf(StreamableHTTPError);
+		expect(err).not.toBeInstanceOf(ProtocolError);
+		expect(err).not.toBeInstanceOf(SdkError);
 	});
 
-	it('rejects a call that outlives its timeout, as an McpError', async () => {
+	it('rejects a call that outlives its timeout, as an SdkError', async () => {
 		const h = await startHttpServer();
 		const conn = await connect(httpCfg(h.url));
 
 		const started = Date.now();
 		const err = await conn.callTool('slow', {}, signal(), 300).catch((e: unknown) => e);
-		expect(err).toBeInstanceOf(McpError);
-		expect((err as McpError).code).toBe(ErrorCode.RequestTimeout);
+		expect(err).toBeInstanceOf(SdkError);
+		expect((err as SdkError).code).toBe(SdkErrorCode.RequestTimeout);
 		expect(Date.now() - started).toBeLessThan(3000);
+	});
+
+	it('connects to a legacy server that answers the era probe with a 500', async () => {
+		const h = await startHttpServer((res) => res.writeHead(500).end());
+		const conn = await connect(httpCfg(h.url));
+		expect((await conn.listTools()).length).toBe(4);
+	});
+
+	it('connects to a legacy server that drops the connection on the era probe', async () => {
+		const h = await startHttpServer((res) => res.destroy());
+		const conn = await connect(httpCfg(h.url));
+		expect((await conn.listTools()).length).toBe(4);
+	});
+
+	it('connects to a legacy server whose gateway refuses the era probe with a 403', async () => {
+		const h = await startHttpServer((res) => res.writeHead(403).end());
+		const conn = await connect(httpCfg(h.url));
+		expect((await conn.listTools()).length).toBe(4);
+	});
+
+	it('reports a rejected token as the 401 it is', async () => {
+		const http = createServer((_req, res) => res.writeHead(401).end());
+		await new Promise<void>((r) => http.listen(0, '127.0.0.1', r));
+		try {
+			const { port } = http.address() as AddressInfo;
+			const err = await connect(httpCfg(`http://127.0.0.1:${port}/mcp`)).catch((e: unknown) => e);
+			expect(err).toBeInstanceOf(SdkHttpError);
+			expect((err as SdkHttpError).status).toBe(401);
+		} finally {
+			http.closeAllConnections();
+			http.close();
+		}
+	});
+});
+
+describe('connectMcpServer to a modern-only server (real SDK server)', () => {
+	/** Refuses the `initialize` handshake. `tools/list` takes two pages. */
+	async function startModernServer(): Promise<Harness> {
+		const handler = createMcpHandler(
+			() => {
+				const server = new ModernServer(
+					{ name: 'modern-fixture', version: '0.0.0' },
+					{ capabilities: { tools: {} } },
+				);
+				server.setRequestHandler('tools/list', (req) =>
+					req.params?.cursor
+						? { tools: [{ name: 'slow', inputSchema: { type: 'object' } }] }
+						: { tools: [{ name: 'echo', inputSchema: { type: 'object' } }], nextCursor: 'p2' },
+				);
+				server.setRequestHandler('tools/call', async (req) => {
+					if (req.params.name === 'slow') await new Promise((r) => setTimeout(r, 2000));
+					return {
+						content: [{ type: 'text', text: `modern:${String(req.params.arguments?.text)}` }],
+					};
+				});
+				return server;
+			},
+			{ legacy: 'reject' },
+		);
+		const requests: Harness['requests'] = [];
+		const http = createServer((req, res) => {
+			void (async () => {
+				let raw = '';
+				for await (const chunk of req) raw += String(chunk);
+				requests.push({
+					method: req.method ?? '',
+					accept: req.headers.accept ?? '',
+					authorization: req.headers.authorization,
+					rpc: raw ? (JSON.parse(raw) as { method?: string }).method : undefined,
+				});
+				const response = await handler.fetch(
+					new Request(`http://${req.headers.host}${req.url}`, {
+						method: req.method,
+						headers: req.headers as Record<string, string>,
+						body: raw || undefined,
+					}),
+				);
+				res.writeHead(response.status, Object.fromEntries(response.headers));
+				res.end(Buffer.from(await response.arrayBuffer()));
+			})();
+		});
+		await new Promise<void>((r) => http.listen(0, '127.0.0.1', r));
+		const harness: Harness = {
+			url: `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp`,
+			requests,
+			failNext: () => {},
+			close: async () => {
+				http.closeAllConnections();
+				await new Promise<void>((r) => http.close(() => r()));
+			},
+		};
+		harnesses.push(harness);
+		return harness;
+	}
+
+	it('lists every page of tools and round-trips a call, without a handshake', async () => {
+		const h = await startModernServer();
+		const conn = await connect(httpCfg(h.url, { apiKey: 'secret-token' }));
+
+		expect((await conn.listTools()).map((t) => t.name)).toEqual(['echo', 'slow']);
+		const res = await conn.callTool('echo', { text: 'hi' }, signal(), TIMEOUT_MS);
+		expect(res).toEqual({ content: [{ type: 'text', text: 'modern:hi' }], isError: false });
+
+		expect(h.requests.some((r) => r.rpc === 'initialize')).toBe(false);
+		expect(h.requests.every((r) => r.authorization === 'Bearer secret-token')).toBe(true);
+	});
+
+	it('rejects a call that outlives its timeout, as an SdkError', async () => {
+		const h = await startModernServer();
+		const conn = await connect(httpCfg(h.url));
+
+		const err = await conn.callTool('slow', {}, signal(), 300).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(SdkError);
+		expect((err as SdkError).code).toBe(SdkErrorCode.RequestTimeout);
 	});
 });
 
@@ -320,6 +461,21 @@ describe('connectMcpServer over stdio (real SDK server subprocess)', () => {
 		expect((await conn.listTools()).map((t) => t.name)).toEqual(['echo']);
 		const res = await conn.callTool('echo', { text: 'yo' }, signal(), TIMEOUT_MS);
 		expect(res).toEqual({ content: [{ type: 'text', text: 'stdio:yo' }], isError: false });
+	});
+
+	it('probes a legacy server once, then respawns it without the extra process', async () => {
+		const dir = await mkdtemp(join(tmpdir(), 'mcp-spawns-'));
+		const spawnLog = join(dir, 'log');
+		const cfg = { ...stdioCfg(), id: 'spawn-count', env: { MCP_FIXTURE_SPAWN_LOG: spawnLog } };
+		const spawns = async () => (await readFile(spawnLog, 'utf8')).trim().split('\n').length;
+		try {
+			await connect(cfg);
+			expect(await spawns()).toBe(2);
+			await connect(cfg);
+			expect(await spawns()).toBe(3);
+		} finally {
+			await rm(dir, { recursive: true });
+		}
 	});
 
 	it('fires onClose when the connection closes', async () => {

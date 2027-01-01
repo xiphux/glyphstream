@@ -9,6 +9,14 @@ arrived.
 
 ## Unreleased
 
+### Added
+
+- MCP servers that only speak the newest protocol (2026-07-28) now work, alongside existing ones.
+
+### Fixed
+
+- MCP servers that list their tools over several pages now offer all of them, not just the first page.
+
 ## v0.54.4
 
 ### Security

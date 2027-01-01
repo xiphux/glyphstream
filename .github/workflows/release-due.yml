@@ -29,7 +29,7 @@ jobs:
       # The devDependencies the build inlines, which ship without being in
       # `dependencies`.
       bundled: >-
-        @lucide/svelte @modelcontextprotocol/sdk @mozilla/readability
+        @lucide/svelte @modelcontextprotocol/client @mozilla/readability
         @simplewebauthn/browser @simplewebauthn/server @sveltejs/adapter-node
         @sveltejs/kit bits-ui drizzle-orm eventsource-parser linkedom markdown-it
         smol-toml svelte tailwindcss undici web-push workbox-expiration

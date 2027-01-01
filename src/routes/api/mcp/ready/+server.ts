@@ -47,7 +47,7 @@ import type { RequestHandler } from './$types';
 
 /**
  * Ceiling on the derived wait, for a pathologically-configured server. Above
- * the 90s a default-configured server can legitimately reach, so it changes
+ * the 100s a default-configured server can legitimately reach, so it changes
  * nothing for a normal deployment.
  */
 const HARD_CAP_MS = 120_000;

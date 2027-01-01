@@ -2,10 +2,17 @@
  * A minimal real MCP server over stdio, built on the SDK's own low-level
  * `Server`, for tests/unit/mcp-client-real-sdk.test.ts. Spawned as a subprocess
  * by the client under test, exactly as a configured stdio server would be.
+ * Appends a line to $MCP_FIXTURE_SPAWN_LOG, if set, each time it starts.
  */
+import { appendFileSync } from 'node:fs';
+import process from 'node:process';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+
+if (process.env.MCP_FIXTURE_SPAWN_LOG) {
+	appendFileSync(process.env.MCP_FIXTURE_SPAWN_LOG, 'started\n');
+}
 
 const server = new Server(
 	{ name: 'stdio-fixture', version: '0.0.0' },
