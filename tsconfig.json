@@ -5,6 +5,8 @@
 		"noFallthroughCasesInSwitch": true,
 		"noImplicitOverride": true,
 		"noImplicitReturns": true,
+		// Not noUncheckedIndexedAccess: it reports some 360 places in src/ and
+		// 1,400 in tests/, which is a cleanup of its own.
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,
 		"rewriteRelativeImportExtensions": true,

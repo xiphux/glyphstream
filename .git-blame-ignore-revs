@@ -1,0 +1,7 @@
+# Commits that mostly reformat, which GitHub leaves out of blame. Locally:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Upgrade prettier-plugin-svelte to 4.2.0 and reformat
+c2440328c3fc6c723d5dbe0074fc4a120ca9a474
+# Replace ESLint and Prettier with Biome
+748e57ec67123ee33c08b905b0f9458854ba6ead
