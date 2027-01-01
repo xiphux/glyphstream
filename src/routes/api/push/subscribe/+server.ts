@@ -19,7 +19,10 @@ import {
 	upsertPushSubscription,
 } from '#lib/server/db/queries/push-subscriptions.js';
 import { getVapidPublicKey, parsePushSubscription } from '#lib/server/push/web-push.js';
+import { createLogger } from '#lib/server/log.js';
 import type { RequestHandler } from './$types';
+
+const log = createLogger('push');
 
 /** A `SubscriptionJson` with two fields beside it. */
 interface SubscribeBody {
@@ -50,7 +53,14 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	const body = await parseJsonBody<SubscribeBody>(request);
 
 	const parsed = parsePushSubscription(body);
-	if (!parsed.ok) error(400, `Push subscription refused: ${parsed.reason}`);
+	if (!parsed.ok) {
+		if (parsed.reason === 'unknown-push-service') {
+			// The host only: the rest of an endpoint is a secret.
+			const host = URL.parse(String(body.endpoint))?.host ?? 'invalid endpoint';
+			log.warn(`refused a subscription from push service ${host} (see extra_push_hosts)`);
+		}
+		error(400, `Push subscription refused: ${parsed.reason}`);
+	}
 	const { endpoint, keys } = parsed.subscription;
 	const userAgent = typeof body.userAgent === 'string' ? body.userAgent : null;
 

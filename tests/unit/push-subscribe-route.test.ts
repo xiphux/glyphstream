@@ -74,6 +74,16 @@ describe('POST /api/push/subscribe', () => {
 		expect(listPushSubscriptionsForUser(user.id)).toEqual([]);
 	});
 
+	it('logs which push service it refused, and nothing secret', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await post({ endpoint: 'https://push.example.org/secret-token', keys: browserKeys() });
+		expect(warn).toHaveBeenCalledOnce();
+		const line = warn.mock.calls[0]!.join(' ');
+		expect(line).toContain('push.example.org');
+		expect(line).not.toContain('secret-token');
+		warn.mockRestore();
+	});
+
 	it('refuses keys that nothing could be encrypted with', async () => {
 		expect(await post({ endpoint: at('a'), keys: { p256dh: 'p', auth: 'a' } })).toBe(400);
 	});
