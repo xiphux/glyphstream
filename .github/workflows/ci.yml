@@ -68,7 +68,7 @@ jobs:
   # nothing. `checks` never skips, so it cannot happen.
   #
   # A pass says "the same files", not "the same toolchain": the runner image
-  # and `node-version: '26'` drift. The window is minutes for a merge; for a
+  # and the Node that `.node-version` resolves to drift. The window is minutes for a merge; for a
   # tag it is however long sits between the merge and the release.
   #
   # Not on a pull request, whose own run is what a merge relies on. This job
@@ -117,10 +117,10 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # The major the Docker image ships (node:26-alpine), so CI tests the
-          # runtime production runs rather than whatever is newest. '26' still
-          # tracks the newest 26.x, like the image tag. Bump both together.
-          node-version: '26'
+          # The major the Docker image ships, so CI tests the runtime production
+          # runs rather than whatever is newest. It tracks the newest 26.x, like
+          # the image tag; tests/unit/node-version.spec.ts keeps them together.
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -209,7 +209,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version-file: .node-version
 
       # Fails on a high or critical advisory this change adds, compared with
       # the last commit whose audit passed; one that was already there only
@@ -325,7 +325,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version-file: .node-version
           cache: pnpm
 
       # --ignore-scripts: pnpm blocks unapproved native-module
@@ -380,7 +380,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies

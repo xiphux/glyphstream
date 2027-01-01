@@ -49,15 +49,22 @@
 			pinDigests: true,
 		},
 		{
-			// This must come after the preset's "prereleases never auto-merge"
-			// rule (`matchCurrentVersion: '/-/'`), and being in this file it does.
-			// Renovate tests that pattern against the version string, so it
-			// matches the `26-alpine` tag too, and whichever rule comes later
-			// wins: before the move to the preset this one came first, and the
-			// digest updates it describes did not auto-merge.
+			// The preset merges only minors and patches by itself. The wait is the
+			// one patches get, since a rebuild is how the image's Node receives its
+			// fixes.
 			matchManagers: ['dockerfile'],
 			matchUpdateTypes: ['digest'],
+			minimumReleaseAge: '3 days',
 			automerge: true,
+		},
+		{
+			// A new Node major comes as one pull request for the image and for
+			// .node-version, which CI runs on. It fails until the esbuild targets
+			// and devEngines in package.json follow (node-version.spec.ts).
+			groupName: 'node',
+			matchPackageNames: ['node'],
+			matchManagers: ['dockerfile', 'nodenv'],
+			matchUpdateTypes: ['major'],
 		},
 		{
 			// The 0.x packages whose minors CI can actually judge, carried over from
