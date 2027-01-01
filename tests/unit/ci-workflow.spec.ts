@@ -192,6 +192,15 @@ describe('the tag is checked before anything reaches the registry', () => {
 		expect(steps[check]?.with).toEqual({ tag: '${{ github.ref_name }}' });
 	});
 
+	it('refuses a tag on a commit that main has not reached', () => {
+		const [checkout, ancestry] = steps;
+		// Without the whole history, origin/main is missing and nothing passes.
+		expect(checkout?.with?.['fetch-depth']).toBe(0);
+		expect(ancestry?.run).toContain('git merge-base --is-ancestor "$GITHUB_SHA" origin/main');
+		expect(ancestry?.if).toBe("startsWith(github.ref, 'refs/tags/v')");
+		expect(ancestry?.['continue-on-error']).toBeUndefined();
+	});
+
 	it('checks it before the push and before the registry login', () => {
 		const push = steps.findIndex((step) => step.uses?.startsWith('docker/build-push-action'));
 		const login = steps.findIndex((step) => step.uses?.startsWith('docker/login-action'));
