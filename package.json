@@ -67,8 +67,8 @@
 		"@testing-library/svelte": "^5.4.2",
 		"@testing-library/user-event": "^14.6.7",
 		"@types/node": "^26.5.0",
-		"@types/web-push": "^3.6.4",
 		"@vitest/coverage-v8": "^5.1.2",
+		"@xiphux/pwa-kit": "^0.2.0",
 		"bits-ui": "^2.19.1",
 		"drizzle-kit": "1.0.0-rc.6",
 		"drizzle-orm": "1.0.0-rc.6",
@@ -89,12 +89,10 @@
 		"undici": "^8.11.2",
 		"vite": "^8.2.2",
 		"vitest": "^5.0.0",
-		"web-push": "^4.0.0",
 		"workbox-expiration": "^7.4.1",
 		"workbox-precaching": "^7.4.1",
 		"workbox-routing": "^7.4.1",
 		"workbox-strategies": "^7.4.1",
-		"workbox-window": "^7.4.1",
 		"yaml": "^2.9.1"
 	},
 	"imports": {

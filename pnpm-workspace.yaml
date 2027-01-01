@@ -63,3 +63,9 @@ engineStrict: true
 # minimumReleaseAgeExclude here (`toolSettings` in the preset), and is never
 # merged without a person. Don't add to that list by hand (CLAUDE.md says why).
 minimumReleaseAge: 4320
+
+# One version at a time, each approved by the owner; delete an entry once the
+# version is older than minimumReleaseAge.
+minimumReleaseAgeExclude:
+  # Our own package. Old enough from 2027-01-04.
+  - '@xiphux/pwa-kit@0.2.0'

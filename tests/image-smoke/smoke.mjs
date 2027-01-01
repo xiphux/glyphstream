@@ -46,8 +46,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 //
 // Vite's optional-peer-dep stubs are skipped for the opposite reason: each one
 // stands in for an uninstalled optional peer and exists only to throw, so it
-// fails here even when every importer guards it (proxy-agent-negotiate's
-// `import('kerberos')`, behind web-push, sits in a try/catch). Skipping them
+// fails here even when every importer guards it with a try/catch. Skipping them
 // hides nothing: an unguarded static import of a stub throws when its importer
 // is evaluated, and the importer is still imported here.
 const SKIP = [
