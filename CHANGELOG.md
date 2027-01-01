@@ -9,9 +9,15 @@ arrived.
 
 ## Unreleased
 
+## v0.55.0
+
 ### Added
 
 - MCP servers that only speak the newest protocol (2026-07-28) now work, alongside existing ones.
+
+### Changed
+
+- Updated dependencies.
 
 ### Fixed
 
