@@ -249,8 +249,8 @@ jobs:
         if: ${{ !cancelled() }}
         uses: xiphux/workflows/changelog@7b5e8be282ec2decccb1ee660cb0175dab3c788d # v1.4.1
 
-      # Backstop for the pre-commit hook, which only runs where gitleaks is
-      # installed and is skipped by `--no-verify`. Reviewed false positives:
+      # Backstop for the pre-commit hook, which `--no-verify` skips and
+      # Renovate's commits never run. Reviewed false positives:
       # .gitleaksignore (history) and inline `gitleaks:allow` (current tree).
       - name: gitleaks
         if: ${{ !cancelled() }}
