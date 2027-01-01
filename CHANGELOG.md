@@ -24,6 +24,7 @@ arrived.
 - iPhone and iPad browser tabs are told to install the app for notifications, not that the browser doesn't support them.
 - Re-subscribing a device works after the server's VAPID keys have changed.
 - A notification that can't be read is shown as "New message" instead of nothing.
+- Tapping a notification for the thread that is already open loads its latest messages.
 
 ### Security
 

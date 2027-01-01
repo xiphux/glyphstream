@@ -259,11 +259,8 @@
 				}
 			});
 
-			// TODO: pass `includeCurrent: true` once pwa-kit has it (probably 0.2.0).
-			// Until then a tap for the thread already open leaves the mobile drawer
-			// over it, which a navigation would close.
-			const stopTaps = onNotificationTap((url) => void goto(url));
-			onLegacyNotificationTap((path) => void goto(path));
+			const stopTaps = onNotificationTap(openTappedThread, { includeCurrent: true });
+			onLegacyNotificationTap(openTappedThread);
 
 			// Production builds only: in dev, Kit serves the worker as an unbundled
 			// module, and an installed copy would cache a dev server's chunks.
@@ -272,6 +269,16 @@
 		}
 		return undefined;
 	});
+
+	/**
+	 * Show the thread of a tapped notification with its latest messages. If it is
+	 * open already, a navigation still closes the mobile drawer over it, but
+	 * reloads nothing unless told to.
+	 */
+	function openTappedThread(path: string) {
+		const isOpen = path === page.url.pathname;
+		void (isOpen ? goto(path, { replace: true, reset: false, refreshAll: true }) : goto(path));
+	}
 
 	function dismissUpdate() {
 		updateAvailable = false;

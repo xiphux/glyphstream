@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Worker } from './fixtures/test';
-import { resetData, sendChatFromHome } from './helpers';
+import { MOCK_REPLY, resetData, sendChatFromHome } from './helpers';
 
 /**
  * Real push events through the built service worker. The unit tests cover each
@@ -96,4 +96,38 @@ test('tapping a notification opens its thread', async ({ page }) => {
 	await tapFirst(worker);
 
 	await expect(page).toHaveURL(new RegExp(`/chat/${id}$`));
+});
+
+test('tapping a notification for the open thread uncovers it and brings it up to date', async ({
+	page,
+	context,
+	isMobile,
+}) => {
+	const id = await sendChatFromHome(page, 'First question');
+	await page.reload();
+	const worker = await activeWorker(page);
+
+	// The thread goes on elsewhere, which this page doesn't hear about.
+	const elsewhere = await context.newPage();
+	await elsewhere.goto(`/chat/${id}`);
+	await elsewhere.locator('textarea').first().fill('Second question');
+	await elsewhere.getByRole('button', { name: 'Send message' }).click();
+	await expect(elsewhere.getByText(MOCK_REPLY)).toHaveCount(2);
+	await elsewhere.close();
+	const secondQuestion = page.getByRole('main').getByText('Second question');
+	await expect(secondQuestion).toHaveCount(0);
+
+	if (isMobile) {
+		await page.getByRole('button', { name: 'Open menu' }).click();
+		await expect(page.locator('aside').first()).toBeInViewport();
+	}
+	await worker.evaluate(async (conversationId) => {
+		const { registration } = globalThis as unknown as { registration: ServiceWorkerRegistration };
+		await registration.showNotification('New', { tag: conversationId, data: { conversationId } });
+	}, id);
+	await expect.poll(() => shown(page), { intervals: [500] }).toEqual(['New']);
+	await tapFirst(worker);
+
+	await expect(secondQuestion).toBeVisible();
+	if (isMobile) await expect(page.locator('aside').first()).not.toBeInViewport();
 });

@@ -109,6 +109,28 @@ describe('a notification tap from the current worker', () => {
 	});
 });
 
+// A plain goto to the same address would close the drawer and load nothing.
+describe('a notification tap for the thread already open', () => {
+	beforeEach(() => {
+		history.replaceState(null, '', '/chat/conv-1');
+		holder.current?.navigate('http://localhost:3000/chat/conv-1');
+	});
+	afterEach(() => history.replaceState(null, '', '/'));
+
+	it.each([
+		['current', { type: 'pwa-kit:tap', id: 'tap-3', url: '/chat/conv-1' }],
+		['old', { kind: 'navigate_to_conversation', conversationId: 'conv-1' }],
+	])('reloads it, with the %s worker', async (_, message) => {
+		const worker = installWorker({});
+		mountLayout();
+		worker.post(message);
+		await settle();
+		expect(goto.mock.calls).toEqual([
+			['/chat/conv-1', { replace: true, reset: false, refreshAll: true }],
+		]);
+	});
+});
+
 describe('updates', () => {
 	it('registers the worker and looks for a new one on both resume events', async () => {
 		vi.stubEnv('PROD', true);

@@ -646,10 +646,9 @@ export async function readDebugSources(version: string): Promise<DebugSources> {
 		// Already taken, at mount. Nothing is measured here — see the field.
 		statusBar: readColdLaunchProbe(),
 		// The last thing between opening the panel and seeing it, and only one
-		// diagnostic row. A live worker replies in about a millisecond.
-		// TODO: wait 400 ms at most once pwa-kit's askWorkerBuild takes a time
-		// limit. Its fixed 1.5 s is for the update prompt, where a wrong null costs more.
-		workerBuild: controller ? await askWorkerBuild(controller) : null,
+		// diagnostic row, so it waits less than pwa-kit's default. A live worker
+		// replies in about a millisecond.
+		workerBuild: controller ? await askWorkerBuild(controller, { timeoutMs: 400 }) : null,
 	};
 }
 
