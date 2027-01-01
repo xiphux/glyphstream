@@ -27,7 +27,6 @@ const WORKFLOWS = join(import.meta.dirname, '..', '..', '.github', 'workflows');
 interface Step {
 	id?: string;
 	if?: string;
-	env?: Record<string, string>;
 	name?: string;
 	uses?: string;
 	with?: Record<string, unknown>;
@@ -98,62 +97,50 @@ describe('an inherited pass cannot be faked', () => {
 	});
 });
 
-describe('the gate claims a pass only when one was earned', () => {
+describe('the gate asks for an earlier pass of these checks', () => {
 	const gate = load('ci.yml').gate;
-	const script = gate?.steps?.find((step) => step.id === 'inherit')?.run ?? '';
+	const earlier = gate?.steps?.find((step) => step.id === 'earlier');
 
 	it('runs on main and on tags, and nowhere else', () => {
 		// Both refs matter and for different reasons: main is the merge case,
 		// a tag is the release case. Dropping the tag clause would silently make
 		// every publish pay for a full re-run of checks it already has.
-		expect(gate?.if).toContain("github.ref == 'refs/heads/main'");
-		expect(gate?.if).toContain("startsWith(github.ref, 'refs/tags/')");
+		expect(gate?.if).toBe(
+			"github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')",
+		);
 	});
 
-	it('keeps both lookups', () => {
-		// They cover different cases and neither subsumes the other: the SHA
-		// lookup is what makes a tagged release cheap, the tree lookup is what
-		// makes a merge cheap. Losing one is a silent halving, since the other
-		// still answers and nothing goes red.
-		expect(script).toContain('GITHUB_SHA');
-		expect(script).toContain('HEAD^2');
+	it('is only ever asked about pull requests to main', () => {
+		// One to another branch is tested together with that branch, and nothing
+		// records which one a run was for.
+		const { on } = parse(readFileSync(join(WORKFLOWS, 'ci.yml'), 'utf8')) as {
+			on: { pull_request: { branches: string[] } };
+		};
+		expect(on.pull_request.branches).toEqual(['main']);
 	});
 
-	it('never treats this run as evidence about itself', () => {
-		// The SHA lookup lists runs for this commit, and this run is in that
-		// list. Without the exclusion it would find itself in progress — or,
-		// worse, succeed on a re-run by reading its own earlier attempt.
-		expect(script).toContain('GITHUB_RUN_ID');
+	it('looks at the runs of both workflows that run the checks', () => {
+		// ci.yml has no run of its own on main or a tag: docker.yml calls it, and
+		// a called workflow runs inside the caller's run. So a pull request's run
+		// is ci.yml's and main's is docker.yml's, and leaving either out would
+		// make the merge or the release pay for every check, with nothing red.
+		expect(earlier?.uses).toMatch(/^xiphux\/workflows\/earlier-pass@/);
+		expect(earlier?.with).toEqual({ workflows: 'ci.yml docker.yml' });
 	});
 
-	it('re-checks for real when a run is retried', () => {
-		// "Re-run all jobs" is what you reach for when you doubt a result, so
-		// inheriting on a retry would hand back the same answer and leave no way
-		// to force a genuine check short of pushing an empty commit.
-		expect(script).toContain('GITHUB_RUN_ATTEMPT');
+	it('reports what the shared action found and nothing else', () => {
+		// Never a literal, and never a fallback whose default is "passed".
+		expect(gate?.outputs).toEqual({ passed: '${{ steps.earlier.outputs.passed }}' });
 	});
 
-	it('fails closed when the job itself breaks', () => {
+	it('leaves the checks running when the job itself breaks', () => {
 		expect(gate?.['continue-on-error']).toBe(true);
-	});
-
-	it('derives `passed` from the inherit step and nothing else', () => {
-		// Never a literal, and never a fallback whose default is "verified".
-		expect(gate?.outputs?.['passed']).toBe('${{ steps.inherit.outputs.passed }}');
-	});
-
-	it('claims the inherited pass on exactly one line, the last', () => {
-		// Both lookups exit BEFORE the claim on every path that does not inherit,
-		// so a single occurrence at the end is the shape of "nothing objected".
-		expect(script).not.toBe('');
-		expect(script.match(/passed=true/g) ?? []).toHaveLength(1);
-		expect(script.trimEnd().split('\n').at(-1)).toContain('passed=true');
 	});
 
 	it('is granted the scope its lookups need', () => {
 		// The one failure here that is invisible rather than loud: without
-		// `actions: read` both lookups fail, the gate reports "not verified", and
-		// every merge and every tag quietly pays full price with nothing red.
+		// `actions: read` the lookups fail, nothing counts as passed, and every
+		// merge and every tag quietly pays full price with nothing red.
 		expect(gate?.permissions?.['actions']).toBe('read');
 	});
 });
@@ -174,17 +161,6 @@ describe('docker.yml cannot act on an unearned pass', () => {
 		expect(jobs['build']?.if).toBeUndefined();
 	});
 
-	it('names a workflow for each lookup, and they differ', () => {
-		// ci.yml never has a run of its own on main or a tag -- docker.yml calls
-		// it, and a called workflow runs inside the caller's run. So the
-		// branch/tag evidence is a docker.yml run while the pull-request
-		// evidence is a ci.yml run, and collapsing the two onto one name would
-		// break whichever case lost its workflow, silently and with nothing red.
-		const env = load('ci.yml').gate?.steps?.find((step) => step.id === 'inherit')?.env;
-		expect(env?.['SAME_SHA_WORKFLOW']).toBe('.github/workflows/docker.yml');
-		expect(env?.['PR_WORKFLOW']).toBe('.github/workflows/ci.yml');
-	});
-
 	it('is granted that scope by its caller too', () => {
 		// A called workflow is CAPPED by the calling job, and declaring a
 		// permission the caller withholds is a hard validation error that
@@ -199,7 +175,7 @@ describe('docker.yml cannot act on an unearned pass', () => {
 /**
  * The tag check in docker.yml's `build` job is the only thing standing between
  * a bad tag and GHCR, and it is the one guard here that `gate` can never cover:
- * gate inherits a pass by CONTENT, and the same tree can be tagged anything.
+ * gate takes the pass of the same commit, which can be tagged anything.
  *
  * These two assertions pin that the step still exists, and still runs before
  * anything is pushed to the registry (foundry pins its equivalent the same way).
