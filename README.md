@@ -175,6 +175,12 @@ workflows, Venice and ImageRouter image/video generation, OpenRouter
 OpenAI-compatible upstream as passthrough. Point GlyphStream at it and all
 of those models show up in the picker alongside your chat backends.
 
+## Need to use a command-line tool?
+
+[cli-mcp-bridge][cli-bridge] is a companion project that serves command-line
+tools as MCP tools. You choose which commands and values the model may use, and
+it never gets a shell. See [MCP servers](docs/mcp.md#command-line-tools).
+
 ## Stack
 
 SvelteKit (adapter-node) · TypeScript · Tailwind v4 · Drizzle ORM (SQLite) ·
@@ -185,3 +191,4 @@ SvelteKit (adapter-node) · TypeScript · Tailwind v4 · Drizzle ORM (SQLite) ·
 MIT — see `LICENSE`.
 
 [bridge]: https://github.com/xiphux/openai-api-bridge
+[cli-bridge]: https://github.com/xiphux/cli-mcp-bridge

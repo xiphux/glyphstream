@@ -11,6 +11,11 @@ the dozens of public servers built against the spec (filesystem, GitHub,
 Linear, your own internal services) with zero per-service integration code
 on the GlyphStream side.
 
+> **Want to use a command-line tool from chat?**
+> [cli-mcp-bridge](https://github.com/xiphux/cli-mcp-bridge) is a companion
+> project that serves CLIs as MCP tools — see
+> [Command-line tools](#command-line-tools).
+
 ## Transports
 
 Two transports ship in v1:
@@ -110,6 +115,27 @@ needs no extra setup. Set it explicitly only to rotate MCP-credential
 encryption independently of session secrets; rotating whichever key is in
 effect invalidates every stored credential, and users re-enter their tokens.
 See the [`.env` reference](configuration.md#env-reference).
+
+## Command-line tools
+
+[cli-mcp-bridge](https://github.com/xiphux/cli-mcp-bridge) turns the commands of
+a CLI into MCP tools. You choose which commands and values the model may use, and
+it never gets a shell. The CLI and its credentials stay in the bridge's own
+container. Its [deployment guide](https://github.com/xiphux/cli-mcp-bridge/blob/main/docs/deployment.md)
+has the setup; on the same Docker network as GlyphStream, the server block is:
+
+```toml
+[[mcp_servers]]
+id = "notes"
+display_name = "Notes"
+transport = "http"
+url = "http://notes-bridge:8080/mcp"
+auth = "per_user"
+```
+
+With `per_user`, only people who enter the bridge's token under **Settings → MCP
+servers** are offered its tools; with `global`, everyone on the instance is. Leave
+"Always allow" off for any tool that changes something.
 
 ## POST-only HTTP servers (`post_only`)
 
