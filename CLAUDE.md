@@ -206,6 +206,19 @@ tests/e2e/            # playwright (production-build webServer)
   new unbundleable package goes in both places. Getting it wrong passes unit
   and e2e, which run on the full dev install; only `tests/image-smoke` catches
   it. (SQLite needs no entry — it's the built-in `node:sqlite`.)
+- **`@xiphux/pwa-kit` (web push and app updates) is our own library**, public at
+  github.com/xiphux/pwa-kit, so we can change it. A bug or missing feature that
+  belongs there is never worked around here: stop and propose the change to the
+  owner — what is wrong or missing, why it belongs in the library, and the API
+  or behavior you suggest — written to paste into a pwa-kit session.
+  - It belongs there if any web app with push or updates could need it. Wording,
+    UI, routes, storage and needs that only this app has stay here.
+  - Don't change pwa-kit from this repo's sessions: a change there needs its own
+    tests, docs and release.
+  - It is public, so a proposal describes the need in general terms, without
+    private details.
+  - If a release can't be waited for, a temporary workaround is fine once the
+    owner agrees, marked with a TODO naming the pwa-kit change that removes it.
 - Test environment follows the directory (vitest `projects`):
   `tests/component/` runs in happy-dom, `tests/unit/` in `node`. A unit
   test that needs a DOM without being a component test opts in with a
@@ -474,10 +487,11 @@ exact-match `apple-touch-startup-image` media query.
   GPU) are the ones that get suspended rather than merely hidden. It stranded a
   notification and its icon badge with the user staring at the thread they
   pointed at. The sites that pair the events: the `(app)` layout's app-lock
-  check and conversation refresh, the root layout's badge backstop and
-  service-worker update check, `chat/[id]`'s notification acknowledgment, and
-  `photo-develop-watch.ts`. A cold launch fires NEITHER, so state that only
-  a resume re-derives also needs a mount call (the badge has one).
+  check and conversation refresh, the root layout's badge backstop,
+  `chat/[id]`'s notification acknowledgment, and `photo-develop-watch.ts`; the
+  update check gets the pair from pwa-kit's `watchForUpdates`. A cold launch
+  fires NEITHER, so state that only a resume re-derives also needs a mount call
+  (the badge has one).
   `tests/component/AppResumeBadgeBackstop.test.ts` holds the line for the badge
   and `AppLockResumeCheck.test.ts` for the `(app)` layout's half.
 - **Shiki on the client is route-lazy + grammar-subsetted only.** The
